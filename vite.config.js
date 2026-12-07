@@ -11,7 +11,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      includeAssets: ['icone.svg', 'apple-touch-icon.png'],
+      // os ícones e o manifesto já entram pelo globPatterns abaixo
+      includeManifestIcons: false,
       manifest: {
         name: 'Simulador de Eletromagnetismo',
         short_name: 'Eletromagnetismo',
@@ -34,7 +35,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png}'],
         navigateFallback: 'index.html',
       },
     }),

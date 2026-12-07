@@ -38,6 +38,10 @@ Para comparar: o campo magnético da Terra em Mossoró vale cerca de 25 a 30 µT
 
 3. Pronto! Escolha o módulo na página inicial.
 
+Se o endereço mostrar a mensagem "404", o site ainda não foi publicado. Veja a seção
+[Configuração do GitHub Pages](#configuração-do-github-pages-feita-uma-única-vez),
+mais abaixo.
+
 **Para usar sem internet (por exemplo, na sala de aula):** abra o endereço acima uma
 vez enquanto estiver com internet. O navegador guarda uma cópia do simulador e, nas
 próximas vezes, ele abre mesmo sem conexão. No celular (Chrome), você também pode
@@ -124,9 +128,15 @@ tests/fisica.test.js               testes automáticos
 
 ### Configuração do GitHub Pages (feita uma única vez)
 
-No GitHub, em **Settings → Pages → Build and deployment → Source**, escolha
-**GitHub Actions**. A partir daí, cada mudança na branch `main` é testada e
-publicada automaticamente.
+1. No GitHub, em **Settings → Pages → Build and deployment → Source**, escolha
+   **GitHub Actions**.
+2. As mudanças precisam estar na branch `main` (por exemplo, aprovando o *pull
+   request* com as alterações).
+
+A partir daí, cada mudança na branch `main` é testada e publicada
+automaticamente. Para acompanhar, abra a aba **Actions** do repositório: um
+✅ verde indica que o site foi publicado; um ❌ vermelho indica que algum teste
+falhou e, nesse caso, o site continua com a versão anterior.
 
 ## Licença
 
