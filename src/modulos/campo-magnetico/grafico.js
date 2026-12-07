@@ -76,6 +76,8 @@ function rotuloNumero(v, passo) {
  * @param {boolean} [g.log] escala log × log
  * @param {boolean} [g.zeroY] o eixo y começa em zero (escala linear)
  * @param {string} [g.vazio] mensagem quando não há dados
+ * @param {{min:number, max:number}} [g.faixaY] faixa fixa do eixo y
+ * @param {{min:number, max:number}} [g.faixaX] faixa fixa do eixo x
  */
 export function desenharGrafico(ctx, g) {
   const { largura, altura, series, rotuloX, rotuloY, log = false, zeroY = true } = g;
@@ -85,8 +87,8 @@ export function desenharGrafico(ctx, g) {
   ctx.font = '11px system-ui, sans-serif';
   ctx.fillStyle = '#333';
 
-  const fx = faixa(series, 'x', log);
-  const fy = faixa(series, 'y', log);
+  const fx = g.faixaX ? { ...g.faixaX } : faixa(series, 'x', log);
+  const fy = g.faixaY ? { ...g.faixaY } : faixa(series, 'y', log);
   if (!fx || !fy) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -104,7 +106,7 @@ export function desenharGrafico(ctx, g) {
       fy.max *= 2;
     } else fy.max = fy.min + 1;
   }
-  if (!log) {
+  if (!log && !g.faixaY) {
     // folga para a curva não encostar na borda (exceto no zero)
     const folga = (fy.max - fy.min) * 0.06;
     fy.max += folga;
