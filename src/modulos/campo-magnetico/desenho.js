@@ -247,34 +247,6 @@ export function desenharEtiqueta(ctx, texto, x, y, largura, cor) {
   ctx.fillText(texto, x + 8, y + 14.5);
 }
 
-/** Corpo do sensor e a seta da direção de B (ang = null: sem seta). */
-export function desenharSensor(ctx, p, ang) {
-  ctx.save();
-  if (ang !== null) {
-    const fim = { x: p.x + 34 * Math.cos(ang), y: p.y + 34 * Math.sin(ang) };
-    ctx.strokeStyle = CORES.sensor;
-    ctx.fillStyle = CORES.sensor;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineTo(fim.x, fim.y);
-    ctx.stroke();
-    desenharSeta(ctx, fim, { x: fim.x + Math.cos(ang), y: fim.y + Math.sin(ang) });
-  }
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, 15, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(46, 125, 50, 0.18)';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = CORES.sensor;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
-  ctx.fillStyle = CORES.sensor;
-  ctx.fill();
-  ctx.restore();
-}
-
 /** Altura da régua e folga antes do 0 e depois do fim, em pixels. */
 export const REGUA_PX = { altura: 40, folga: 10 };
 
@@ -594,5 +566,160 @@ function contornoSelecao(ctx, caminho) {
   ctx.lineWidth = 2;
   ctx.setLineDash([6, 4]);
   ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Medidas do celular virtual, em pixels, no referencial do celular
+ * (origem no sensor; v cresce para baixo do aparelho).
+ */
+export const CELULAR_PX = { largura: 38, altura: 68, topo: -12, raioCanto: 8 };
+
+/**
+ * Celular virtual (magnetômetro). `p` é a posição do sensor (px).
+ * `angDoCampo` é a direção do campo na tela (rad) ou null; aparece como
+ * uma setinha na tela do celular.
+ */
+export function desenharCelular(ctx, p, angulo, angDoCampo, numero, selecionado) {
+  const { largura: w, altura: h, topo, raioCanto } = CELULAR_PX;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(angulo);
+  const caixa = (folga, raio) => {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(-w / 2 - folga, topo - folga, w + 2 * folga, h + 2 * folga, raio);
+    else ctx.rect(-w / 2 - folga, topo - folga, w + 2 * folga, h + 2 * folga);
+  };
+  if (selecionado) {
+    caixa(5, raioCanto + 5);
+    ctx.fillStyle = 'rgba(179, 84, 30, 0.12)';
+    ctx.fill();
+    ctx.strokeStyle = CORES.selecao;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.shadowColor = 'rgba(0,0,0,0.3)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 2;
+  caixa(0, raioCanto);
+  ctx.fillStyle = '#263238';
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  // tela do celular
+  const telaTopo = topo + 9;
+  const telaAlt = h - 18;
+  ctx.fillStyle = '#e3f2fd';
+  ctx.fillRect(-w / 2 + 3, telaTopo, w - 6, telaAlt);
+  // número do celular
+  ctx.fillStyle = '#37474f';
+  ctx.font = 'bold 10px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText(String(numero), -w / 2 + 6, telaTopo + 3);
+  // setinha do campo, no meio da tela
+  if (angDoCampo !== null) {
+    const cx = 0;
+    const cy = telaTopo + telaAlt / 2 + 4;
+    const a = angDoCampo - angulo;
+    const L = 11;
+    const ini = { x: cx - L * Math.cos(a), y: cy - L * Math.sin(a) };
+    const fim = { x: cx + L * Math.cos(a), y: cy + L * Math.sin(a) };
+    ctx.strokeStyle = '#2e7d32';
+    ctx.fillStyle = '#2e7d32';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(ini.x, ini.y);
+    ctx.lineTo(fim.x, fim.y);
+    ctx.stroke();
+    desenharSeta(ctx, fim, { x: fim.x + Math.cos(a), y: fim.y + Math.sin(a) }, 6);
+  }
+  // sensor (o ponto onde o campo é medido), no alto do aparelho
+  ctx.beginPath();
+  ctx.arc(0, 0, 4, 0, Math.PI * 2);
+  ctx.fillStyle = '#ff7043';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Caixa com várias linhas de texto (leitura do celular). */
+export function desenharCaixaTexto(ctx, linhas, x, y, largura, cor) {
+  const alturaLinha = 17;
+  const h = linhas.length * alturaLinha + 8;
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.strokeStyle = cor;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, largura, h, 6);
+  else ctx.rect(x, y, largura, h);
+  ctx.fill();
+  ctx.stroke();
+  ctx.textBaseline = 'middle';
+  linhas.forEach((l, i) => {
+    const yy = y + 4 + alturaLinha * (i + 0.5);
+    ctx.font = `${l.negrito ? 'bold ' : ''}13px system-ui, sans-serif`;
+    ctx.fillStyle = l.cor ?? CORES.texto;
+    ctx.textAlign = 'left';
+    ctx.fillText(l.rotulo, x + 7, yy);
+    if (l.valor !== undefined) {
+      ctx.textAlign = 'right';
+      ctx.fillText(l.valor, x + largura - 7, yy);
+    }
+  });
+  ctx.restore();
+  return h;
+}
+
+/** Cor da linha de medida (B × distância). */
+export const COR_LINHA_MEDIDA = '#7b1fa2';
+
+/**
+ * Linha de medida de A até B (px), com marcas a cada centímetro.
+ * `pxPorCm` converte centímetros em pixels.
+ */
+export function desenharLinhaMedida(ctx, a, b, pxPorCm) {
+  const comp = Math.hypot(b.x - a.x, b.y - a.y);
+  ctx.save();
+  ctx.strokeStyle = COR_LINHA_MEDIDA;
+  ctx.fillStyle = COR_LINHA_MEDIDA;
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([8, 5]);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (comp > 0 && pxPorCm >= 6) {
+    const ux = (b.x - a.x) / comp;
+    const uy = (b.y - a.y) / comp;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let d = pxPorCm; d < comp - 2; d += pxPorCm) {
+      const x = a.x + ux * d;
+      const y = a.y + uy * d;
+      ctx.moveTo(x - uy * 4, y + ux * 4);
+      ctx.lineTo(x + uy * 4, y - ux * 4);
+    }
+    ctx.stroke();
+  }
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const [p, nome] of [[a, 'A'], [b, 'B']]) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = COR_LINHA_MEDIDA;
+    ctx.stroke();
+    ctx.fillStyle = COR_LINHA_MEDIDA;
+    ctx.fillText(nome, p.x, p.y + 0.5);
+  }
   ctx.restore();
 }

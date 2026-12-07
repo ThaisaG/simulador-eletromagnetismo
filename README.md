@@ -16,13 +16,23 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
 
 ### Campo Magnético
 
-- **Vários ímãs**: use os botões **Adicionar** para colocar ímãs na tela (até 6).
+- **Três menus**, na barra de baixo (cabem na tela do celular):
+  - **Adicionar**: ímã em barra, ferradura, disco, fio, espira, solenoide,
+    bússola e celular;
+  - **Visualizar**: grade de bússolas, linhas de campo, régua e campo da Terra
+    (com a intensidade);
+  - **Medir**: gráfico, medir ao longo de uma linha, incluir o campo da Terra nas
+    medidas, exportar e importar CSV.
+
+  O botão **Reiniciar** (⟲ no celular) volta tudo ao começo.
+- **Vários ímãs**: use o menu **Adicionar** para colocar ímãs na tela (até 6).
   Há três tipos: **barra**, **ferradura** e **disco**.
 - **Controles de cada ímã**: toque (ou clique) num ímã para selecioná-lo. Aparece um
   painel com a **força** do ímã, os botões de **girar** (↺ e ↻) e o botão
   **Remover**. Para mover, arraste o ímã; para girar, arraste também a bolinha
   redonda que aparece na frente do ímã selecionado.
-- **Correntes elétricas**: os botões **Fio**, **Espira** e **Solenoide** colocam
+- **Correntes elétricas**: **Fio**, **Espira** e **Solenoide**, no menu
+  **Adicionar**, colocam
   na tela fontes de campo feitas de fio com corrente (ímãs e correntes, juntos,
   até 6). A tela mostra um "corte" pelo meio:
   - **Fio**: um fio reto que atravessa a tela. ⊙ quer dizer corrente **saindo** da
@@ -42,8 +52,8 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
 - **Soma dos campos**: o campo mostrado é sempre a soma dos campos de todos os ímãs
   e correntes (e da Terra, se estiver ligada).
 - **Grade de bússolas**: mostra para onde o campo aponta em cada lugar (a ponta
-  vermelha é o Norte da agulha). Um botão mostra ou esconde a grade.
-- **Bússolas avulsas**: o botão **Adicionar → Bússola** cria uma bússola maior, que
+  vermelha é o Norte da agulha). Ligue ou desligue em **Visualizar**.
+- **Bússolas avulsas**: **Adicionar → Bússola** cria uma bússola maior, que
   pode ser arrastada pela tela (até 5; toque nela e use **Remover** para tirar).
   A agulha se alinha ao campo total no ponto (ímãs + Terra, se ligada): longe dos
   ímãs ela aponta para o norte e, perto deles, desvia. Como numa bússola de
@@ -52,29 +62,63 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
 - **Aviso**: com o campo da Terra desligado e a bússola longe dos ímãs (campo
   menor que 10 µT), aparece um aviso: sem o campo da Terra, a agulha não teria
   para onde apontar.
-- **Sensor**: arraste o círculo verde para medir a intensidade do campo, em
-  microtesla (µT), ou em militesla (mT) quando passa de 1000 µT
-  (1 mT = 1000 µT). A seta verde mostra a direção do campo naquele ponto.
-- **Linhas de campo**: botão para mostrar ou esconder.
-- **Campo da Terra**: botão para ligar ou desligar, com um controle para a
+- **Celular virtual (magnetômetro)**: funciona como o magnetômetro do aplicativo
+  [phyphox](https://phyphox.org). Arraste o celular pela tela; o sensor fica na
+  bolinha laranja, no alto do aparelho. Ao lado aparecem **Bx**, **By** e **|B|**
+  em microtesla (µT), ou em militesla (mT) quando passa de 1000 µT
+  (1 mT = 1000 µT). Como no celular de verdade, x aponta para a **direita do
+  aparelho** e y para o **alto** dele: ao girar o celular (bolinha de girar, ↺ e ↻
+  ou Q e E), Bx e By mudam, mas |B| não. A setinha verde na tela do celular mostra
+  a direção do campo. Pode haver até 4 celulares (**Adicionar → Celular**).
+- **Gráfico B × tempo** (**Medir → Gráfico**): enquanto o gráfico está aberto, o
+  celular selecionado (ou o primeiro) grava Bx, By e |B| 10 vezes por segundo.
+  Mova o celular ou os ímãs e veja as curvas mudarem. Os botões ⏸/▶ pausam e
+  continuam, e **Zerar** apaga a gravação.
+- **Medir ao longo de uma linha** (**Medir**): arraste na tela para traçar uma
+  linha de A até B. O gráfico **B × distância** mostra |B| ao longo da linha, com a
+  **curva teórica** (tracejada) sobreposta: para ímãs, espira e solenoide, a de um
+  dipolo ideal; para o fio, μ₀·I/(2π r). Se a ponta A começar perto do centro de um
+  ímã, ela se encaixa nele, e a linha se encaixa nas direções de 45° em 45°. As
+  pontas A e B podem ser arrastadas depois. Dentro do ímã não há medida.
+- **Escala log × log**: o botão **log** mostra o gráfico B × distância em escala
+  logarítmica. Uma lei B ∝ 1/r³ vira uma **reta de inclinação −3**, e o simulador
+  mostra a inclinação medida (perto do ímã ela não é −3, porque o ímã não é um
+  dipolo ideal; para o fio, ela é −1).
+- **Incluir o campo da Terra nas medidas** (**Medir**): com o campo da Terra ligado,
+  escolha se o celular mede também o campo da Terra (como um celular de verdade)
+  ou só o dos ímãs e correntes.
+- **Exportar CSV**: salva as medidas do gráfico aberto (B × tempo ou B × distância)
+  num arquivo `.csv` que abre no Excel, LibreOffice ou Planilhas Google (separado
+  por ponto e vírgula e com vírgula decimal). As colunas da medida no tempo são as
+  mesmas do phyphox: tempo, Bx, By, Bz e |B|.
+- **Importar CSV (phyphox)**: no phyphox, exporte os dados do magnetômetro em CSV
+  (vírgula ou ponto e vírgula, ponto ou vírgula decimal) e abra o arquivo aqui. Os
+  dados reais aparecem em laranja no mesmo gráfico que os simulados, para comparar.
+  Um CSV com distância (cm) e campo (µT), por exemplo de medidas feitas com uma
+  régua e o celular, vai para o gráfico B × distância.
+- **Linhas de campo**: ligue ou desligue em **Visualizar**.
+- **Campo da Terra**: em **Visualizar**, liga ou desliga, com um controle para a
   intensidade (de 10 a 65 µT). Uma seta no canto da tela indica o **norte
   geográfico** (para cima na tela). Com a Terra ligada e os ímãs longe, todas as
   bússolas apontam para o norte, como na vida real.
-- **Régua**: botão para mostrar ou esconder uma régua em centímetros. Arraste a
+- **Régua**: em **Visualizar**, mostra ou esconde uma régua em centímetros. Arraste a
   régua para mover e a bolinha da ponta para girar, e meça distâncias na tela.
 
 **Pelo teclado** (no computador): clique na área da simulação e use as **setas**
 para mover o objeto selecionado, **Q** e **E** para girar, **Delete** para remover e
-**Esc** para fechar o painel.
+**Esc** para fechar o painel e os menus.
 
-**Ideias de atividades**: medir com o sensor e a régua como o campo diminui quando
-nos afastamos do ímã; aproximar dois ímãs pelos polos iguais e pelos polos
+**Ideias de atividades**: traçar uma linha a partir do centro do ímã e ver, na
+escala log, que o campo diminui com 1/r³ (inclinação −3), e que perto do ímã isso
+deixa de valer; medir no eixo e no "equador" do ímã e comparar (no eixo o campo é
+o dobro); repetir a medida com um celular de verdade e o phyphox, importar o CSV e
+comparar com a simulação; aproximar dois ímãs pelos polos iguais e pelos polos
 diferentes e comparar as linhas de campo; ligar o campo da Terra e encontrar a
 distância a partir da qual a bússola avulsa deixa de "obedecer" ao ímã e passa a
 apontar para o norte; desligar o campo da Terra e ver o que acontece com a bússola
 longe dos ímãs; com o fio, medir o campo a 2 cm e a 4 cm e verificar que, ao dobrar
 a distância, o campo cai pela metade; dobrar a corrente e ver o campo dobrar;
-inverter a corrente e ver as bússolas girarem; colocar o sensor dentro do
+inverter a corrente e ver as bússolas girarem; colocar o celular dentro do
 solenoide e comparar com a conta μ₀·n·I; comparar o solenoide com um ímã em barra.
 
 O campo magnético da Terra, na superfície, fica entre cerca de 25 µT e 65 µT,
@@ -137,7 +181,7 @@ Você só precisa fazer a instalação uma vez.
 
 | Comando | O que faz |
 | --- | --- |
-| `npm test` | roda os testes automáticos (fórmula do dipolo, superposição, tipos de ímã, linhas de campo, régua e agulha da bússola) |
+| `npm test` | roda os testes automáticos (fórmula do dipolo, superposição, tipos de ímã, correntes, linhas de campo, régua, agulha da bússola e medidas do celular) |
 | `npm run build` | gera a versão final do site na pasta `dist/` |
 | `npm run preview` | mostra no navegador a versão gerada por `npm run build` |
 
@@ -184,11 +228,21 @@ exato:
   B = μ₀ · n · I · L / √(L² + 4R²).
 
 Para as linhas de campo ficarem leves no celular, longe de um solenoide as voltas
-são somadas em 12 grupos (diferença menor que 1%). O sensor e as bússolas usam
+são somadas em 12 grupos (diferença menor que 1%). O celular e as bússolas usam
 sempre a soma completa.
 
 **Superposição**: o campo total é a soma vetorial dos campos de todos os ímãs e
 correntes mais o campo da Terra (um campo uniforme, apontando para o norte).
+
+**Celular (magnetômetro)**: no referencial do celular, girado de um ângulo a,
+
+Bx = bx · cos a + by · sen a  e  By = bx · sen a − by · cos a
+
+(bx e by são as componentes do campo na tela). A curva teórica do gráfico
+B × distância é a de dipolos ideais: B = (μ₀ / 4π) · |3(m·r̂)r̂ − m| / r³, que
+vale μ₀m/(2π r³) no eixo e μ₀m/(4π r³) no equador. O momento m é o do ímã (para a
+ferradura, a soma dos polos) ou N·I·πR² (espira e solenoide). A inclinação na
+escala log × log é calculada por regressão linear de log B contra log d.
 
 **Agulha da bússola avulsa**: o campo exerce na agulha um torque que a puxa para a
 direção do campo, e o atrito a freia. A equação do movimento é
@@ -234,6 +288,14 @@ outras coisas:
   Norte do lado para onde o campo aponta, como um ímã em barra;
 - as linhas de campo do fio são círculos fechados em volta dele, e as do solenoide
   e da espira passam por dentro deles (`linhas.test.js`);
+- o **gráfico B × distância** (`medidas.test.js`): no eixo e no equador do ímã, a
+  medida segue μ₀m/(2π r³) e μ₀m/(4π r³); B · r³ é constante e, ao dobrar a
+  distância, o campo cai para 1/8; na escala log × log a inclinação é −3 (em
+  qualquer direção), perto do solenoide não é e longe dele volta a ser; para o fio
+  a inclinação é −1; dentro do ímã não há ponto; com a Terra incluída, longe dos
+  ímãs a medida tende ao campo da Terra; ao girar o celular, Bx e By mudam mas |B|
+  não; e o CSV exportado e os CSVs do phyphox (inglês, português, vírgula, ponto e
+  vírgula, tabulação, sem cabeçalho) são lidos corretamente;
 - a agulha da bússola avulsa se alinha ao campo, oscila com amplitude cada vez
   menor, oscila mais rápido em campo mais forte, gira pelo caminho mais curto e o
   aviso "sem o campo da Terra" aparece só quando deve (`agulha.test.js`).
@@ -263,8 +325,11 @@ src/modulos/campo-magnetico/       módulo Campo Magnético
   linhas.js                        cálculo das linhas de campo
   regua.js                         marcas da régua em centímetros
   agulha.js                        movimento da agulha da bússola avulsa
+  medidas.js                       celular (magnetômetro), medida ao longo da linha e CSV
+  grafico.js                       desenho dos gráficos (escala linear e log)
+  painel-grafico.js                painel dos gráficos B × tempo e B × distância
   desenho.js                       desenho na tela (Canvas 2D)
-  simulacao.js                     botões, toques e arrastes
+  simulacao.js                     menus, toques e arrastes
 tests/                             testes automáticos
 ```
 
