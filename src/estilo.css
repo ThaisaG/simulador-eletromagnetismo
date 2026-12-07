@@ -308,9 +308,49 @@ button:disabled {
     #fff;
 }
 
-/* bússola selecionada: o painel não mostra força nem botões de girar */
-.painel-ima.de-bussola .so-ima {
-  display: none;
+/* o painel mostra só os controles do objeto selecionado */
+.painel-ima [hidden] {
+  display: none !important;
+}
+
+.nota-painel {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #555;
+}
+
+/* Ícones das fontes de corrente */
+.icone-corrente {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+  box-sizing: border-box;
+}
+
+/* fio: corrente saindo da tela (⊙) */
+.icone-corrente.fio {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #b5651d;
+  border-radius: 50%;
+  background: radial-gradient(circle, #1d1d1d 2.5px, #fff7ec 3px);
+}
+
+/* espira vista de lado */
+.icone-corrente.espira {
+  width: 9px;
+  height: 18px;
+  border: 2.5px solid #b5651d;
+  border-radius: 50%;
+}
+
+/* solenoide: as voltas do fio */
+.icone-corrente.solenoide {
+  width: 24px;
+  height: 14px;
+  border-top: 2px solid #b5651d;
+  border-bottom: 2px solid #b5651d;
+  background: repeating-linear-gradient(110deg, transparent 0 3px, #b5651d 3px 5px);
 }
 
 .icone-ima.barra {
@@ -424,8 +464,26 @@ button:disabled {
     padding: 4px 12px;
   }
   .icone-ima,
+  .icone-corrente,
   .icone-bussola {
     margin-right: 0;
+  }
+  /* no celular, a nota do solenoide ocuparia espaço da simulação */
+  .nota-painel {
+    display: none;
+  }
+  /* os botões de adicionar cabem numa linha só: o rótulo some
+     (o grupo continua com nome para leitores de tela) */
+  .rotulo-grupo {
+    display: none;
+  }
+  .grupo-adicionar {
+    gap: 4px;
+    padding-right: 0;
+    border-right: 0;
+  }
+  .grupo-adicionar .botao.pequeno {
+    padding: 6px 8px;
   }
   /* painel do ímã: largura toda, em duas linhas baixas */
   .painel-ima {
