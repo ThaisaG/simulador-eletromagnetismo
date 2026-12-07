@@ -2,9 +2,10 @@
  * Módulo Campo Magnético: vários ímãs (barra, ferradura e disco) e fontes
  * de corrente (fio, espira e solenoide) que podem ser arrastados, girados e
  * ajustados; grade de bússolas; bússolas avulsas; linhas de campo; campo da
- * Terra; régua em centímetros; e celulares virtuais que medem o campo como
- * o magnetômetro do aplicativo phyphox (gráficos B × tempo e B × distância,
- * exportar e importar CSV).
+ * Terra; régua em centímetros; e gaussímetros virtuais (mostrador digital
+ * ligado por um fio a uma sonda com sensor Hall na ponta) que medem o campo,
+ * com gráficos B × tempo e B × distância e arquivos CSV (inclusive do
+ * phyphox).
  *
  * O desenho só acontece quando algo muda (não há animação contínua), para
  * economizar bateria em celulares simples.
@@ -33,25 +34,30 @@ import {
 import { calcularLinhas } from './linhas.js';
 import { emRepouso, passoAgulha, precisaAvisoSemTerra } from './agulha.js';
 import { comprimentoRegua } from './regua.js';
-import { leituraDoCelular, lerCsv, medirAoLongoDaLinha } from './medidas.js';
+import { UNIDADES, formatarCampo, leituraDaSonda, lerCsv, medirAoLongoDaLinha } from './medidas.js';
 import { criarPainelGrafico } from './painel-grafico.js';
 import {
-  CELULAR_PX,
+  COMPRIMENTO_SONDA,
   CORES,
+  MOSTRADOR_PX,
+  SONDA_PX,
   REGUA_PX,
   desenharAlca,
   desenharAvisoBussola,
   desenharBussola,
   desenharBussolaAvulsa,
-  desenharCaixaTexto,
-  desenharCelular,
+  desenharFioSonda,
   desenharCorrente,
   desenharIma,
   desenharLinhaMedida,
   desenharLinhas,
+  desenharMostrador,
   desenharNorte,
   desenharRegua,
+  desenharSonda,
+  partesDoMostrador,
 } from './desenho.js';
+import { TEXTO_GAUSSIMETRO } from './info-gaussimetro.js';
 
 /** Largura (em metros) da menor dimensão visível da tela. */
 const LARGURA_VISIVEL = 0.3;
@@ -62,8 +68,8 @@ const ESPACO_BUSSOLAS = 46;
 export const MAX_IMAS = 6;
 /** Número máximo de bússolas avulsas. */
 export const MAX_BUSSOLAS = 5;
-/** Número máximo de celulares virtuais. */
-export const MAX_CELULARES = 4;
+/** Número máximo de gaussímetros. */
+export const MAX_GAUSSIMETROS = 4;
 /** Raio (px) da bússola avulsa, maior que as da grade. */
 const RAIO_BUSSOLA = 30;
 /** Campo abaixo deste valor (T) é considerado zero nas bússolas. */
@@ -71,23 +77,9 @@ const CAMPO_DESPREZIVEL = 1e-10;
 /** Se o cálculo das linhas demorar mais que isto (ms), elas só são
  *  recalculadas ao soltar o ímã, e não durante o arrasto. */
 const TEMPO_MAX_LINHAS = 40;
-/** Largura (px) da caixa com a leitura do celular. */
-const LARGURA_LEITURA = 124;
-
-const formatoMicrotesla = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const formatoInteiro = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 const formatoForca = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const formatoMilitesla = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MEDIDAS_CORRENTES = { FIO, ESPIRA, SOLENOIDE };
-
-/** Formata um valor de campo (em µT) no padrão brasileiro.
- *  A partir de 1000 µT, mostra em militesla (1 mT = 1000 µT). */
-export function formatarMicrotesla(uT) {
-  if (Math.abs(uT) >= 999.5) return `${formatoMilitesla.format(uT / 1000)} mT`;
-  const f = Math.abs(uT) >= 100 ? formatoInteiro : formatoMicrotesla;
-  // −0 aparece como 0
-  return `${f.format(uT).replace(/^-(0)$/, '$1')} µT`;
-}
 
 const ICONES = {
   barra: '<span class="icone-ima barra" aria-hidden="true"></span>',
@@ -97,7 +89,7 @@ const ICONES = {
   espira: '<span class="icone-corrente espira" aria-hidden="true"></span>',
   solenoide: '<span class="icone-corrente solenoide" aria-hidden="true"></span>',
   bussola: '<span class="icone-bussola" aria-hidden="true"></span>',
-  celular: '<span class="icone-celular" aria-hidden="true"></span>',
+  gaussimetro: '<span class="icone-gaussimetro" aria-hidden="true"></span>',
 };
 
 /** Itens do menu Adicionar. */
@@ -110,7 +102,7 @@ const ITENS_ADICIONAR = [
     rotulo: t.nomeCompleto,
   })),
   { acao: 'adicionar-bussola', tipo: 'bussola', nome: 'Bússola', rotulo: 'Bússola' },
-  { acao: 'adicionar-celular', tipo: 'celular', nome: 'Celular', rotulo: 'Celular (magnetômetro)' },
+  { acao: 'adicionar-gaussimetro', tipo: 'gaussimetro', nome: 'Gaussímetro', rotulo: 'Gaussímetro' },
 ];
 
 /** Botão de ligar/desligar dentro de um menu (aparece com uma caixinha ✓). */
@@ -126,11 +118,11 @@ export function montarCampoMagnetico(raiz) {
       </header>
       <p class="dica">
         Toque num objeto para ver os controles e arraste para mover. A
-        <strong>bolinha</strong> gira; o <strong>celular</strong> mede o campo (Bx, By e |B|).
+        <strong>bolinha</strong> gira; o <strong>gaussímetro</strong> mede o campo na ponta da sonda.
       </p>
       <div class="area-canvas">
         <canvas class="canvas-principal" tabindex="0"
-          aria-label="Área da simulação com ímãs, correntes, bússolas e celulares que medem o campo magnético. Com o teclado: setas movem o objeto selecionado, Q e E giram, Delete remove."></canvas>
+          aria-label="Área da simulação com ímãs, correntes, bússolas e gaussímetros que medem o campo magnético. Com o teclado: setas movem o objeto selecionado, Q e E giram, Delete remove."></canvas>
         <div class="painel-ima" hidden role="group" aria-labelledby="nome-ima">
           <div class="painel-topo">
             <strong id="nome-ima">Ímã</strong>
@@ -158,9 +150,16 @@ export function montarCampoMagnetico(raiz) {
             <output data-saida="voltas">5</output>
           </label>
           <p class="nota-painel" data-para="solenoide" data-saida="por-metro"></p>
-          <p class="nota-painel" data-para="celular">x: para a direita do celular · y: para o alto dele</p>
+          <div class="seletor-unidade" data-para="gaussimetro" role="group" aria-label="Unidade do mostrador">
+            <span>Unidade</span>
+            ${Object.entries(UNIDADES)
+              .map(([u, d]) => `<button type="button" class="botao pequeno" data-acao="unidade" data-unidade="${u}" aria-pressed="false" title="${d.nome}">${d.simbolo}</button>`)
+              .join('')}
+            <button type="button" class="botao pequeno secundario" data-acao="info-gaussimetro" aria-label="Mais informações sobre o gaussímetro">ⓘ<span class="longo"> Mais informações</span></button>
+          </div>
+          <p class="nota-painel" data-para="gaussimetro">x: perpendicular à haste · y: ao longo da haste, para a ponta</p>
         </div>
-        <div class="painel-grafico" hidden role="region" aria-label="Gráfico das medidas do celular">
+        <div class="painel-grafico" hidden role="region" aria-label="Gráfico das medidas do gaussímetro">
           <div class="grafico-topo">
             <div class="grafico-abas" role="tablist" aria-label="Tipo de gráfico">
               <button type="button" role="tab" class="aba" data-acao="aba-tempo" aria-selected="true">B × tempo</button>
@@ -219,6 +218,13 @@ export function montarCampoMagnetico(raiz) {
         <button type="button" class="botao secundario" data-acao="reiniciar" aria-label="Reiniciar"><span class="longo">Reiniciar</span><span class="curto" aria-hidden="true">⟲</span></button>
       </nav>
       <p class="leitura somente-leitor" data-saida="leitura"></p>
+      <dialog class="janela-info" aria-labelledby="titulo-info">
+        <div class="caixa-info">
+          <button type="button" class="fechar" data-acao="fechar-info" aria-label="Fechar">✕</button>
+          <div class="texto-info">${TEXTO_GAUSSIMETRO}</div>
+          <div class="rodape-info"><button type="button" class="botao" data-acao="fechar-info">Fechar</button></div>
+        </div>
+      </dialog>
     </section>
   `;
 
@@ -243,21 +249,25 @@ export function montarCampoMagnetico(raiz) {
   const saidaLeitura = $('[data-saida="leitura"]');
   const botoesMenu = raiz.querySelectorAll('[data-menu]');
   const painelGrafico = $('.painel-grafico');
+  const janelaInfo = $('.janela-info');
+  const botoesUnidade = raiz.querySelectorAll('[data-acao="unidade"]');
   let grafico = null; // painel do gráfico (criado mais abaixo)
 
   // ---- Estado (posições em metros, origem no centro do canvas) ----
-  let proximoIdCelular = 1;
+  let proximoIdGaussimetro = 1;
   let proximoIdBussola = 1;
   const estadoInicial = () => ({
     imas: [criarFonte('barra', 0, 0, 0)], // ímãs e fontes de corrente
     bussolas: [], // bússolas avulsas: { id, x, y, angulo, velocidade }
-    celulares: [{ id: proximoIdCelular++, x: 0.07, y: 0.04, angulo: 0 }], // (x, y) = sensor
-    selecao: null, // { tipo: 'ima' | 'bussola' | 'celular', id }
+    // (x, y) = ponta da sonda (o ponto de medida); a sonda aponta para o ímã;
+    // (mx, my) = centro do mostrador (posto na primeira vez que é desenhado)
+    gaussimetros: [{ id: proximoIdGaussimetro++, x: 0.075, y: 0, angulo: -Math.PI / 2, unidade: 'uT' }],
+    selecao: null, // { tipo: 'ima' | 'bussola' | 'gaussimetro', id }
     mostrarGrade: true,
     mostrarLinhas: false,
     terra: { ligado: false, microtesla: 25 },
     regua: { visivel: false, x: -0.1, y: 0.09, angulo: 0 },
-    incluirTerra: true, // o celular mede também o campo da Terra (se ligado)
+    incluirTerra: true, // o gaussímetro mede também o campo da Terra (se ligado)
     linhaMedida: null, // { a: {x, y}, b: {x, y} } em metros
   });
   let estado = estadoInicial();
@@ -268,7 +278,7 @@ export function montarCampoMagnetico(raiz) {
   let desenhoPendente = false;
   let arrasto = null;
   let fontes = null; // dipolos + campo uniforme (cache)
-  let fontesMedida = null; // o que o celular mede (cache)
+  let fontesMedida = null; // o que o gaussímetro mede (cache)
   let linhas = null; // linhas de campo em metros (cache)
   let tempoLinhas = 0; // ms gastos no último cálculo das linhas
   let animando = false; // há agulhas de bússola em movimento?
@@ -299,8 +309,11 @@ export function montarCampoMagnetico(raiz) {
   /** Ímã ou fonte de corrente selecionada (ou null). */
   const selecionado = () => selecionadoDe('ima', estado.imas);
   const bussolaSelecionada = () => selecionadoDe('bussola', estado.bussolas);
-  const celularSelecionado = () => selecionadoDe('celular', estado.celulares);
-  const numeroCelular = (c) => estado.celulares.indexOf(c) + 1;
+  const gaussimetroSelecionado = () => selecionadoDe('gaussimetro', estado.gaussimetros);
+  const numeroGaussimetro = (g) => estado.gaussimetros.indexOf(g) + 1;
+  /** "Gaussímetro" ou, se houver mais de um, "Gaussímetro 2". */
+  const nomeGaussimetro = (g) =>
+    estado.gaussimetros.length > 1 ? `Gaussímetro ${numeroGaussimetro(g)}` : 'Gaussímetro';
 
   /** Algo nos ímãs ou na Terra mudou: o campo precisa ser recalculado. */
   function campoMudou() {
@@ -317,7 +330,7 @@ export function montarCampoMagnetico(raiz) {
     return fontes;
   }
 
-  /** O celular mede o campo dos ímãs e correntes e, se a opção estiver
+  /** O gaussímetro mede o campo dos ímãs e correntes e, se a opção estiver
    *  ligada, também o da Terra. */
   const terraNaMedida = () => (estado.incluirTerra ? terraAtual() : null);
   function obterFontesMedida() {
@@ -330,10 +343,11 @@ export function montarCampoMagnetico(raiz) {
   const fonteEm = (x, y, folga = 0) => estado.imas.find((i) => dentroDaFonte(i, x, y, folga));
   const dentroDeAlgumIma = (x, y, folga = 0) => fonteEm(x, y, folga) !== undefined;
 
-  /** Leitura do celular (µT, eixos do aparelho), ou null dentro de um ímã. */
-  function leituraDe(c) {
-    if (dentroDeAlgumIma(c.x, c.y)) return null;
-    return leituraDoCelular(campoTotal(obterFontesMedida(), c.x, c.y), c.angulo);
+  /** Leitura do gaussímetro na ponta da sonda (µT, eixos da sonda), ou
+   *  null dentro de um ímã. */
+  function leituraDe(g) {
+    if (dentroDeAlgumIma(g.x, g.y)) return null;
+    return leituraDaSonda(campoTotal(obterFontesMedida(), g.x, g.y), g.angulo);
   }
 
   /** Posição (px) da alça de girar de um ímã. */
@@ -343,34 +357,124 @@ export function montarCampoMagnetico(raiz) {
     return { x: c.x + d * Math.cos(ima.angulo), y: c.y + d * Math.sin(ima.angulo) };
   }
 
-  // ---- Celular: geometria em pixels ----
-  /** Vetor "para o alto do celular" na tela. */
-  const altoDoCelular = (c) => ({ x: Math.sin(c.angulo), y: -Math.cos(c.angulo) });
+  // ---- Gaussímetro: geometria em pixels ----
+  /** Vetor da direção da ponta da sonda (do cabo para a ponta), na tela. */
+  const direcaoPonta = (g) => ({ x: Math.sin(g.angulo), y: -Math.cos(g.angulo) });
 
-  /** Ponto (px) da tela no referencial do celular (origem no sensor). */
-  function localCelular(c, px, py) {
-    const s = paraTela(c.x, c.y);
+  /** Fim do cabo da sonda (px), onde sai o fio para o mostrador. */
+  function fimDoCabo(g) {
+    const p = paraTela(g.x, g.y);
+    const d = direcaoPonta(g);
+    return { x: p.x - d.x * COMPRIMENTO_SONDA, y: p.y - d.y * COMPRIMENTO_SONDA };
+  }
+
+  /** Ponto (px) da tela no referencial da sonda (origem na ponta; v cresce
+   *  da ponta para o cabo). */
+  function localSonda(g, px, py) {
+    const s = paraTela(g.x, g.y);
     const dx = px - s.x;
     const dy = py - s.y;
-    const co = Math.cos(c.angulo);
-    const si = Math.sin(c.angulo);
+    const co = Math.cos(g.angulo);
+    const si = Math.sin(g.angulo);
     return { u: dx * co + dy * si, v: -dx * si + dy * co };
   }
 
-  function sobreCelular(c, px, py, folga = 4) {
-    const { u, v } = localCelular(c, px, py);
-    const { largura: w, altura: h, topo } = CELULAR_PX;
-    return Math.abs(u) <= w / 2 + folga && v >= topo - folga && v <= topo + h + folga;
+  function sobreSonda(g, px, py, folga = 6) {
+    const { u, v } = localSonda(g, px, py);
+    return Math.abs(u) <= SONDA_PX.larguraCabo / 2 + folga && v >= -folga && v <= COMPRIMENTO_SONDA + folga;
   }
 
-  function alcaCelular(c) {
-    const s = paraTela(c.x, c.y);
-    const alto = altoDoCelular(c);
-    const de = -CELULAR_PX.topo;
+  /** Alça de girar a sonda: na frente da ponta. */
+  function alcaSonda(g) {
+    const s = paraTela(g.x, g.y);
+    const d = direcaoPonta(g);
     return {
-      ponta: { x: s.x + alto.x * de, y: s.y + alto.y * de },
-      alca: { x: s.x + alto.x * (de + 26), y: s.y + alto.y * (de + 26) },
+      ponta: { x: s.x + d.x * 8, y: s.y + d.y * 8 },
+      alca: { x: s.x + d.x * 34, y: s.y + d.y * 34 },
     };
+  }
+
+  /** Caixa do mostrador na tela (px): canto de cima à esquerda e tamanho. */
+  function caixaMostrador(g) {
+    const c = paraTela(g.mx, g.my);
+    const { largura: w, altura: h } = MOSTRADOR_PX;
+    return { x: c.x - w / 2, y: c.y - h / 2, w, h };
+  }
+
+  function sobreMostrador(g, px, py) {
+    if (g.mx === undefined) return false;
+    const k = caixaMostrador(g);
+    return px >= k.x - 3 && px <= k.x + k.w + 3 && py >= k.y - 3 && py <= k.y + k.h + 3;
+  }
+
+  /** Retângulos (px) que o mostrador de `exceto` não deve cobrir. */
+  function ocupados(exceto) {
+    const caixas = estado.imas.map((ima) => {
+      const q = paraTela(ima.x, ima.y);
+      const r = raioDaFonte(ima) * escala + 8;
+      return { x0: q.x - r, x1: q.x + r, y0: q.y - r, y1: q.y + r };
+    });
+    for (const g of estado.gaussimetros) {
+      const a = paraTela(g.x, g.y);
+      const b = fimDoCabo(g);
+      caixas.push({
+        x0: Math.min(a.x, b.x) - 10,
+        x1: Math.max(a.x, b.x) + 10,
+        y0: Math.min(a.y, b.y) - 10,
+        y1: Math.max(a.y, b.y) + 10,
+      });
+      if (g !== exceto && g.mx !== undefined) {
+        const k = caixaMostrador(g);
+        caixas.push({ x0: k.x - 6, x1: k.x + k.w + 6, y0: k.y - 6, y1: k.y + k.h + 6 });
+      }
+    }
+    return caixas;
+  }
+
+  /** Põe o mostrador num lugar livre perto do fim do cabo da sonda. */
+  function posicionarMostrador(g) {
+    const { largura: w, altura: h } = MOSTRADOR_PX;
+    const e = fimDoCabo(g);
+    const d = direcaoPonta(g);
+    const atras = { x: -d.x, y: -d.y };
+    const lado = { x: -d.y, y: d.x };
+    const dist = 40 + Math.max(w, h) / 2;
+    const candidatos = [
+      { x: e.x + atras.x * dist, y: e.y + atras.y * dist },
+      { x: e.x + lado.x * dist, y: e.y + lado.y * dist },
+      { x: e.x - lado.x * dist, y: e.y - lado.y * dist },
+      { x: e.x + (atras.x + lado.x) * dist, y: e.y + (atras.y + lado.y) * dist },
+      { x: e.x + (atras.x - lado.x) * dist, y: e.y + (atras.y - lado.y) * dist },
+      { x: e.x + lado.x * dist * 1.8, y: e.y + lado.y * dist * 1.8 },
+      { x: e.x - lado.x * dist * 1.8, y: e.y - lado.y * dist * 1.8 },
+    ];
+    // o painel do gráfico, se aberto, cobre a parte de baixo
+    const baixo = altura - (grafico?.visivel ? painelGrafico.offsetHeight + 8 : 0);
+    // cada lugar candidato é trazido para dentro da tela
+    const dentro = (c) => ({
+      x: Math.max(w / 2 + 4, Math.min(largura - w / 2 - 4, c.x)),
+      y: Math.max(h / 2 + 4, Math.min(Math.max(h / 2 + 4, baixo - h / 2 - 4), c.y)),
+    });
+    const caixas = ocupados(g);
+    // a faixa de cima fica para o painel do objeto selecionado
+    if (altura > 320) caixas.push({ x0: 0, x1: largura, y0: 0, y1: largura < 600 ? 100 : 70 });
+    const livre = (c) =>
+      caixas.every((k) => c.x - w / 2 >= k.x1 || c.x + w / 2 <= k.x0 || c.y - h / 2 >= k.y1 || c.y + h / 2 <= k.y0);
+    const lugares = candidatos.map(dentro);
+    const c = lugares.find(livre) ?? lugares[0];
+    const m = paraMundoTela(c.x, c.y);
+    g.mx = m.x;
+    g.my = m.y;
+    limitarMostrador(g);
+  }
+
+  /** Mantém o mostrador inteiro dentro da tela. */
+  function limitarMostrador(g) {
+    if (g.mx === undefined) return;
+    const mx = Math.max(0, largura / 2 - MOSTRADOR_PX.largura / 2 - 2) / escala;
+    const my = Math.max(0, altura / 2 - MOSTRADOR_PX.altura / 2 - 2) / escala;
+    g.mx = Math.max(-mx, Math.min(mx, g.mx));
+    g.my = Math.max(-my, Math.min(my, g.my));
   }
 
   // ---- Régua ----
@@ -409,7 +513,7 @@ export function montarCampoMagnetico(raiz) {
   function limitarPosicoes() {
     const mx = largura / 2 / escala;
     const my = altura / 2 / escala;
-    const pontos = [...estado.imas, ...estado.celulares, estado.regua];
+    const pontos = [...estado.imas, ...estado.gaussimetros, estado.regua];
     if (estado.linhaMedida) pontos.push(estado.linhaMedida.a, estado.linhaMedida.b);
     for (const obj of pontos) {
       obj.x = Math.max(-mx, Math.min(mx, obj.x));
@@ -421,6 +525,7 @@ export function montarCampoMagnetico(raiz) {
       b.x = Math.max(-mx + r, Math.min(mx - r, b.x));
       b.y = Math.max(-my + r, Math.min(my - r, b.y));
     }
+    for (const g of estado.gaussimetros) limitarMostrador(g);
   }
 
   // ---- Desenho ----
@@ -445,7 +550,7 @@ export function montarCampoMagnetico(raiz) {
     ctx.drawImage(camadaFixa, 0, 0);
     ctx.restore();
     desenharBussolasAvulsas();
-    desenharCelulares();
+    desenharGaussimetros();
     if (!animando && estado.bussolas.some((b) => !emRepouso(b, campoEm(b.x, b.y)))) {
       iniciarAnimacao();
     }
@@ -524,43 +629,51 @@ export function montarCampoMagnetico(raiz) {
     }
   }
 
-  /** Celulares e as leituras deles (Bx, By e |B|). */
-  function desenharCelulares() {
-    const sel = celularSelecionado();
-    const ocupadas = [];
+  /** Gaussímetros: o fio, a sonda e o mostrador com Bx, By e |B|. */
+  function desenharGaussimetros() {
+    const sel = gaussimetroSelecionado();
     const textos = [];
-    for (const c of estado.celulares) {
-      const p = paraTela(c.x, c.y);
-      const fonte = fonteEm(c.x, c.y);
-      const l = fonte ? null : leituraDe(c);
-      // direção do campo na tela, para a setinha na tela do celular
-      const ang = l && l.b > 1e-4 ? Math.atan2(-l.by, l.bx) + c.angulo : null;
-      desenharCelular(ctx, p, c.angulo, ang, numeroCelular(c), c === sel);
-      if (c === sel) {
-        const { ponta, alca } = alcaCelular(c);
+    for (const g of estado.gaussimetros) {
+      if (g.mx === undefined) posicionarMostrador(g);
+      // fio da sonda até o lado do mostrador que está de frente para ela
+      const e = fimDoCabo(g);
+      const d = direcaoPonta(g);
+      const k = caixaMostrador(g);
+      const cx = k.x + k.w / 2;
+      const cy = k.y + k.h / 2;
+      const deLado = Math.abs(e.x - cx) / k.w > Math.abs(e.y - cy) / k.h;
+      const ate = deLado
+        ? { x: e.x < cx ? k.x : k.x + k.w, y: cy }
+        : { x: cx, y: e.y < cy ? k.y : k.y + k.h };
+      const dirAte = deLado ? { x: e.x < cx ? -1 : 1, y: 0 } : { x: 0, y: e.y < cy ? -1 : 1 };
+      desenharFioSonda(ctx, e, { x: -d.x, y: -d.y }, ate, dirAte);
+    }
+    for (const g of estado.gaussimetros) {
+      desenharSonda(ctx, paraTela(g.x, g.y), g.angulo, g === sel);
+      if (g === sel) {
+        const { ponta, alca } = alcaSonda(g);
         desenharAlca(ctx, ponta, alca);
       }
-      const titulo = estado.celulares.length > 1 ? `Celular ${numeroCelular(c)}` : 'Celular';
-      const linhasTexto = l
-        ? [
-            { rotulo: titulo, negrito: true, cor: '#37474f' },
-            { rotulo: 'Bx', valor: formatarMicrotesla(l.bx), cor: '#c62828' },
-            { rotulo: 'By', valor: formatarMicrotesla(l.by), cor: '#1f4e8c' },
-            { rotulo: '|B|', valor: formatarMicrotesla(l.b), negrito: true },
-          ]
-        : [
-            { rotulo: titulo, negrito: true, cor: '#37474f' },
-            { rotulo: ehCorrente(fonte.tipo) ? 'dentro do fio' : 'dentro do ímã' },
-          ];
-      const h = linhasTexto.length * 17 + 8;
-      const pos = posicaoEtiqueta(c, LARGURA_LEITURA, h, ocupadas);
-      ocupadas.push({ x0: pos.ex, x1: pos.ex + LARGURA_LEITURA, y0: pos.ey, y1: pos.ey + h });
-      desenharCaixaTexto(ctx, linhasTexto, pos.ex, pos.ey, LARGURA_LEITURA, '#37474f');
-      textos.push(
-        l
-          ? `${titulo}: Bx ${formatarMicrotesla(l.bx)}, By ${formatarMicrotesla(l.by)}, |B| ${formatarMicrotesla(l.b)}.`
-          : `${titulo}: ${linhasTexto[1].rotulo}.`,
-      );
+    }
+    for (const g of estado.gaussimetros) {
+      const fonte = fonteEm(g.x, g.y);
+      const l = fonte ? null : leituraDe(g);
+      const titulo = nomeGaussimetro(g);
+      const f = (v) => formatarCampo(v, g.unidade);
+      const k = caixaMostrador(g);
+      const aviso = fonte ? (ehCorrente(fonte.tipo) ? 'dentro do fio' : 'dentro do ímã') : '';
+      desenharMostrador(ctx, k.x, k.y, {
+        titulo,
+        unidade: g.unidade,
+        selecionado: g === sel,
+        aviso,
+        linhas: l && [
+          { rotulo: 'Bx', valor: f(l.bx), cor: '#b71c1c' },
+          { rotulo: 'By', valor: f(l.by), cor: '#0d3c7a' },
+          { rotulo: '|B|', valor: f(l.b) },
+        ],
+      });
+      textos.push(l ? `${titulo}: Bx ${f(l.bx)}, By ${f(l.by)}, |B| ${f(l.b)}.` : `${titulo}: ${aviso}.`);
     }
     saidaLeitura.textContent = textos.join(' ');
   }
@@ -616,45 +729,6 @@ export function montarCampoMagnetico(raiz) {
     }
   }
 
-  /** Posição da caixa de leitura do celular: cabe na tela e não cobre
-   *  ímãs, o próprio celular nem as outras caixas. */
-  function posicaoEtiqueta(c, w, h, ocupadas) {
-    const p = paraTela(c.x, c.y);
-    const caixas = estado.imas.map((ima) => {
-      const q = paraTela(ima.x, ima.y);
-      const r = raioDaFonte(ima) * escala + 8;
-      return { x0: q.x - r, x1: q.x + r, y0: q.y - r, y1: q.y + r };
-    });
-    // o corpo do celular (girado): caixa que o envolve
-    const { largura: cw, altura: ch, topo } = CELULAR_PX;
-    const co = Math.cos(c.angulo);
-    const si = Math.sin(c.angulo);
-    const cantos = [[-cw / 2, topo], [cw / 2, topo], [-cw / 2, topo + ch], [cw / 2, topo + ch]].map(
-      ([u, v]) => ({ x: p.x + u * co - v * si, y: p.y + u * si + v * co }),
-    );
-    const bx0 = Math.min(...cantos.map((q) => q.x)) - 6;
-    const bx1 = Math.max(...cantos.map((q) => q.x)) + 6;
-    const by0 = Math.min(...cantos.map((q) => q.y)) - 6;
-    const by1 = Math.max(...cantos.map((q) => q.y)) + 6;
-    caixas.push({ x0: bx0, x1: bx1, y0: by0, y1: by1 }, ...ocupadas);
-    const candidatos = [
-      { ex: bx1, ey: by0 },
-      { ex: bx0 - w, ey: by0 },
-      { ex: bx1, ey: by1 - h },
-      { ex: bx0 - w, ey: by1 - h },
-      { ex: (bx0 + bx1) / 2 - w / 2, ey: by1 },
-      { ex: (bx0 + bx1) / 2 - w / 2, ey: by0 - h },
-    ];
-    const cabe = (q) => q.ex >= 4 && q.ex + w <= largura - 4 && q.ey >= 4 && q.ey + h <= altura - 4;
-    const livre = (q) =>
-      caixas.every((k) => q.ex >= k.x1 || q.ex + w <= k.x0 || q.ey >= k.y1 || q.ey + h <= k.y0);
-    const escolhido = candidatos.find((q) => cabe(q) && livre(q)) ?? candidatos.find(cabe) ?? candidatos[0];
-    return {
-      ex: Math.max(4, Math.min(largura - w - 4, escolhido.ex)),
-      ey: Math.max(4, Math.min(altura - h - 4, escolhido.ey)),
-    };
-  }
-
   // ---- Tamanho do canvas ----
   function redimensionar() {
     const caixa = canvas.parentElement.getBoundingClientRect();
@@ -688,7 +762,7 @@ export function montarCampoMagnetico(raiz) {
     const topo = v.y0 + (altura > 320 ? 100 : 0) / escala;
     // e a de baixo, se o gráfico estiver aberto
     const baixo = v.y1 - (grafico?.visivel ? painelGrafico.offsetHeight : 0) / escala;
-    const raioCelular = CELULAR_PX.altura / escala;
+    const raioMostrador = Math.hypot(MOSTRADOR_PX.largura, MOSTRADOR_PX.altura) / 2 / escala;
     let melhor = { x: 0, y: 0 };
     let maiorFolga = -Infinity;
     for (let k = 0; k < 400; k++) {
@@ -699,9 +773,14 @@ export function montarCampoMagnetico(raiz) {
       if (x - r < v.x0 || x + r > v.x1 || y - r < topo || y + r > baixo) continue;
       // folga: quanto sobra até encostar no objeto mais próximo (m)
       let folga = Infinity;
-      for (const o of estado.celulares) {
-        // o corpo do celular fica abaixo do sensor (com o celular em pé)
-        folga = Math.min(folga, Math.hypot(o.x - x, o.y + raioCelular / 3 - y) - (r + raioCelular * 0.7));
+      for (const o of estado.gaussimetros) {
+        // a sonda (pelo meio dela) e o mostrador
+        const d = direcaoPonta(o);
+        const meio = COMPRIMENTO_SONDA / 2 / escala;
+        const sx = o.x - d.x * meio;
+        const sy = o.y - d.y * meio;
+        folga = Math.min(folga, Math.hypot(sx - x, sy - y) - (r + meio));
+        if (o.mx !== undefined) folga = Math.min(folga, Math.hypot(o.mx - x, o.my - y) - (r + raioMostrador));
       }
       for (const o of estado.imas) {
         folga = Math.min(folga, Math.hypot(o.x - x, o.y - y) - (raioDaFonte(o) + r + 0.01));
@@ -736,29 +815,30 @@ export function montarCampoMagnetico(raiz) {
     selecionar({ tipo: 'bussola', id: b.id });
   }
 
-  function adicionarCelular() {
-    if (estado.celulares.length >= MAX_CELULARES) return;
-    const r = CELULAR_PX.altura / escala;
-    const { x, y } = lugarLivre(r * 0.75);
-    // o sensor fica no alto do aparelho: o corpo desce a partir dele
-    const c = { id: proximoIdCelular++, x, y: y - r * 0.35, angulo: 0 };
-    estado.celulares.push(c);
-    selecionar({ tipo: 'celular', id: c.id });
+  function adicionarGaussimetro() {
+    if (estado.gaussimetros.length >= MAX_GAUSSIMETROS) return;
+    const meio = COMPRIMENTO_SONDA / 2 / escala;
+    const { x, y } = lugarLivre(meio);
+    // a sonda fica deitada, com a ponta para a esquerda
+    const g = { id: proximoIdGaussimetro++, x: x - meio, y, angulo: -Math.PI / 2, unidade: 'uT' };
+    estado.gaussimetros.push(g);
     limitarPosicoes();
+    posicionarMostrador(g);
+    selecionar({ tipo: 'gaussimetro', id: g.id });
   }
 
   function removerSelecionado() {
     const ima = selecionado();
     const bussola = bussolaSelecionada();
-    const celular = celularSelecionado();
+    const gaussimetro = gaussimetroSelecionado();
     if (ima) {
       estado.imas = estado.imas.filter((i) => i !== ima);
       campoMudou();
     } else if (bussola) {
       estado.bussolas = estado.bussolas.filter((b) => b !== bussola);
-    } else if (celular) {
-      estado.celulares = estado.celulares.filter((c) => c !== celular);
-      grafico.celularRemovido(celular.id);
+    } else if (gaussimetro) {
+      estado.gaussimetros = estado.gaussimetros.filter((g) => g !== gaussimetro);
+      grafico.gaussimetroRemovido(gaussimetro.id);
     } else return;
     selecionar(null);
     atualizarControles();
@@ -770,21 +850,21 @@ export function montarCampoMagnetico(raiz) {
     estado.selecao = selecao;
     const ima = selecionado();
     const bussola = bussolaSelecionada();
-    const celular = celularSelecionado();
-    painelIma.hidden = !ima && !bussola && !celular;
+    const gaussimetro = gaussimetroSelecionado();
+    painelIma.hidden = !ima && !bussola && !gaussimetro;
     // mostra só os controles que valem para o objeto selecionado
     const corrente = ima && ehCorrente(ima.tipo);
     const vale = {
-      girar: (!!ima && podeGirar(ima)) || !!celular,
+      girar: (!!ima && podeGirar(ima)) || !!gaussimetro,
       ima: !!ima && !corrente,
       corrente,
       voltas: corrente && ima.tipo !== 'fio',
       solenoide: corrente && ima.tipo === 'solenoide',
-      celular: !!celular,
+      gaussimetro: !!gaussimetro,
     };
     for (const el of controlesDoPainel) el.hidden = !vale[el.dataset.para];
     pedirDesenho();
-    grafico?.redesenhar(); // o gráfico mostra o celular selecionado
+    grafico?.redesenhar(); // o gráfico mostra o gaussímetro selecionado
     nomeIma.removeAttribute('title');
     if (ima) {
       const iguais = estado.imas.filter((i) => i.tipo === ima.tipo);
@@ -806,9 +886,9 @@ export function montarCampoMagnetico(raiz) {
     } else if (bussola) {
       const numero = estado.bussolas.length > 1 ? ` ${estado.bussolas.indexOf(bussola) + 1}` : '';
       nomeIma.textContent = `Bússola${numero}`;
-    } else if (celular) {
-      const numero = estado.celulares.length > 1 ? ` ${numeroCelular(celular)}` : '';
-      nomeIma.textContent = `Celular${numero}`;
+    } else if (gaussimetro) {
+      nomeIma.textContent = nomeGaussimetro(gaussimetro);
+      marcarUnidade(gaussimetro);
     }
   }
 
@@ -830,12 +910,12 @@ export function montarCampoMagnetico(raiz) {
   function girar(sentido) {
     const passo = Math.PI / 12; // 15°
     const sel = selecionado();
-    const celular = celularSelecionado();
+    const gaussimetro = gaussimetroSelecionado();
     if (sel && podeGirar(sel)) {
       sel.angulo = Math.round(sel.angulo / passo + sentido) * passo;
       campoMudou();
-    } else if (celular) {
-      celular.angulo = Math.round(celular.angulo / passo + sentido) * passo;
+    } else if (gaussimetro) {
+      gaussimetro.angulo = Math.round(gaussimetro.angulo / passo + sentido) * passo;
     } else return;
     pedirDesenho();
   }
@@ -878,14 +958,31 @@ export function montarCampoMagnetico(raiz) {
   /** O que está sob o ponteiro, em ordem de prioridade. */
   function alvoEm(p, alcance) {
     const m = paraMundoTela(p.x, p.y);
-    const celSel = celularSelecionado();
-    if (celSel) {
-      const { alca } = alcaCelular(celSel);
-      if (Math.hypot(p.x - alca.x, p.y - alca.y) <= alcance) return { tipo: 'girar-celular', celular: celSel };
+    // mostradores (por cima de tudo): botões ⓘ e de unidade, ou arrastar
+    for (let i = estado.gaussimetros.length - 1; i >= 0; i--) {
+      const g = estado.gaussimetros[i];
+      if (!sobreMostrador(g, p.x, p.y)) continue;
+      const k = caixaMostrador(g);
+      const partes = partesDoMostrador(k.x, k.y);
+      const extra = alcance > 20 ? 4 : 2; // no toque, um pouco de folga
+      if (Math.hypot(p.x - partes.info.x, p.y - partes.info.y) <= partes.info.r + extra) {
+        return { tipo: 'info', gaussimetro: g };
+      }
+      for (const b of partes.unidades) {
+        if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y - extra && p.y <= b.y + b.h + extra) {
+          return { tipo: 'unidade', gaussimetro: g, unidade: b.unidade };
+        }
+      }
+      return { tipo: 'mostrador', gaussimetro: g };
     }
-    for (let i = estado.celulares.length - 1; i >= 0; i--) {
-      const c = estado.celulares[i];
-      if (sobreCelular(c, p.x, p.y)) return { tipo: 'celular', celular: c };
+    const gSel = gaussimetroSelecionado();
+    if (gSel) {
+      const { alca } = alcaSonda(gSel);
+      if (Math.hypot(p.x - alca.x, p.y - alca.y) <= alcance) return { tipo: 'girar-sonda', gaussimetro: gSel };
+    }
+    for (let i = estado.gaussimetros.length - 1; i >= 0; i--) {
+      const g = estado.gaussimetros[i];
+      if (sobreSonda(g, p.x, p.y, alcance > 20 ? 10 : 6)) return { tipo: 'sonda', gaussimetro: g };
     }
     if (estado.linhaMedida) {
       for (const ponta of ['b', 'a']) {
@@ -932,14 +1029,25 @@ export function montarCampoMagnetico(raiz) {
         if (estado.selecao !== null) selecionar(null);
         return;
       }
+      if (alvo.tipo === 'info' || alvo.tipo === 'unidade') {
+        // botões desenhados no mostrador: agem na hora, sem arrastar
+        selecionar({ tipo: 'gaussimetro', id: alvo.gaussimetro.id });
+        if (alvo.tipo === 'info') abrirInfo();
+        else mudarUnidade(alvo.gaussimetro, alvo.unidade);
+        ev.preventDefault();
+        return;
+      }
       arrasto = { ...alvo, id: ev.pointerId };
-      const deslocar = (obj) => {
-        arrasto.dx = obj.x - m.x;
-        arrasto.dy = obj.y - m.y;
+      const deslocar = (obj, ox = obj.x, oy = obj.y) => {
+        arrasto.dx = ox - m.x;
+        arrasto.dy = oy - m.y;
       };
-      if (alvo.tipo === 'celular') {
-        selecionar({ tipo: 'celular', id: alvo.celular.id });
-        deslocar(alvo.celular);
+      if (alvo.tipo === 'sonda') {
+        selecionar({ tipo: 'gaussimetro', id: alvo.gaussimetro.id });
+        deslocar(alvo.gaussimetro);
+      } else if (alvo.tipo === 'mostrador') {
+        selecionar({ tipo: 'gaussimetro', id: alvo.gaussimetro.id });
+        deslocar(alvo.gaussimetro, alvo.gaussimetro.mx, alvo.gaussimetro.my);
       } else if (alvo.tipo === 'bussola') {
         selecionar({ tipo: 'bussola', id: alvo.bussola.id });
         deslocar(alvo.bussola);
@@ -988,13 +1096,16 @@ export function montarCampoMagnetico(raiz) {
       obj.x = m.x + arrasto.dx;
       obj.y = m.y + arrasto.dy;
     };
-    if (arrasto.tipo === 'celular') {
-      mover(arrasto.celular);
-    } else if (arrasto.tipo === 'girar-celular') {
-      const c = arrasto.celular;
-      const s = paraTela(c.x, c.y);
-      // o alto do celular aponta para o ponteiro
-      c.angulo = anguloComEncaixe(Math.atan2(p.x - s.x, -(p.y - s.y)));
+    if (arrasto.tipo === 'sonda') {
+      mover(arrasto.gaussimetro);
+    } else if (arrasto.tipo === 'mostrador') {
+      arrasto.gaussimetro.mx = m.x + arrasto.dx;
+      arrasto.gaussimetro.my = m.y + arrasto.dy;
+    } else if (arrasto.tipo === 'girar-sonda') {
+      const g = arrasto.gaussimetro;
+      const s = paraTela(g.x, g.y);
+      // a ponta da sonda aponta para o ponteiro
+      g.angulo = anguloComEncaixe(Math.atan2(p.x - s.x, -(p.y - s.y)));
     } else if (arrasto.tipo === 'bussola') {
       mover(arrasto.bussola);
     } else if (arrasto.tipo === 'ima') {
@@ -1047,7 +1158,7 @@ export function montarCampoMagnetico(raiz) {
 
   function aoTeclar(ev) {
     const sel = selecionado();
-    const objeto = sel ?? bussolaSelecionada() ?? celularSelecionado();
+    const objeto = sel ?? bussolaSelecionada() ?? gaussimetroSelecionado();
     const passo = 0.005; // 5 mm
     const mapa = { ArrowLeft: [-passo, 0], ArrowRight: [passo, 0], ArrowUp: [0, -passo], ArrowDown: [0, passo] };
     if (ev.key === 'Escape') {
@@ -1119,7 +1230,7 @@ export function montarCampoMagnetico(raiz) {
     const limites = [
       ['adicionar', estado.imas.length >= MAX_IMAS, `Máximo de ${MAX_IMAS} ímãs e correntes, juntos.`],
       ['adicionar-bussola', estado.bussolas.length >= MAX_BUSSOLAS, `Máximo de ${MAX_BUSSOLAS} bússolas.`],
-      ['adicionar-celular', estado.celulares.length >= MAX_CELULARES, `Máximo de ${MAX_CELULARES} celulares.`],
+      ['adicionar-gaussimetro', estado.gaussimetros.length >= MAX_GAUSSIMETROS, `Máximo de ${MAX_GAUSSIMETROS} gaussímetros.`],
     ];
     for (const [acao, cheio, texto] of limites) {
       for (const b of raiz.querySelectorAll(`[data-acao="${acao}"]`)) {
@@ -1181,7 +1292,12 @@ export function montarCampoMagnetico(raiz) {
     const doMenuAdicionar = !!botao.closest('#menu-adicionar');
     if (acao === 'adicionar') adicionarIma(botao.dataset.tipo);
     else if (acao === 'adicionar-bussola') adicionarBussola();
-    else if (acao === 'adicionar-celular') adicionarCelular();
+    else if (acao === 'adicionar-gaussimetro') adicionarGaussimetro();
+    else if (acao === 'unidade') {
+      const g = gaussimetroSelecionado();
+      if (g) mudarUnidade(g, botao.dataset.unidade);
+    } else if (acao === 'info-gaussimetro') abrirInfo();
+    else if (acao === 'fechar-info') fecharInfo();
     else if (acao === 'grade') estado.mostrarGrade = !estado.mostrarGrade;
     else if (acao === 'linhas') estado.mostrarLinhas = !estado.mostrarLinhas;
     else if (acao === 'terra') {
@@ -1293,13 +1409,55 @@ export function montarCampoMagnetico(raiz) {
     }
   }
 
+  // ---- Unidade e "Mais informações" do gaussímetro ----
+  function marcarUnidade(g) {
+    for (const b of botoesUnidade) b.setAttribute('aria-pressed', String(b.dataset.unidade === g.unidade));
+  }
+
+  function mudarUnidade(g, unidade) {
+    if (!UNIDADES[unidade] || g.unidade === unidade) return;
+    g.unidade = unidade;
+    marcarUnidade(g);
+    pedirDesenho();
+    grafico.redesenhar(); // o gráfico usa a unidade do mostrador
+  }
+
+  let focoAntesDaInfo = null;
+  function abrirInfo() {
+    if (janelaInfo.open) return;
+    fecharMenus();
+    focoAntesDaInfo = document.activeElement;
+    if (janelaInfo.showModal) janelaInfo.showModal();
+    else janelaInfo.setAttribute('open', ''); // navegadores antigos
+    janelaInfo.querySelector('.texto-info').scrollTop = 0;
+  }
+
+  function fecharInfo() {
+    if (!janelaInfo.open) return;
+    if (janelaInfo.close) janelaInfo.close();
+    else {
+      janelaInfo.removeAttribute('open');
+      aoFecharInfo();
+    }
+  }
+
+  function aoFecharInfo() {
+    focoAntesDaInfo?.focus?.({ preventScroll: true });
+    focoAntesDaInfo = null;
+  }
+
+  /** Tocar fora da janela (no fundo escurecido) também fecha. */
+  function aoClicarNaJanela(ev) {
+    if (ev.target === janelaInfo) fecharInfo();
+  }
+
   // ---- Gráfico ----
   grafico = criarPainelGrafico(painelGrafico, {
-    lerCelulares: () => estado.celulares.map((c) => ({ id: c.id, leitura: leituraDe(c) })),
-    celularDoGrafico: () => {
-      const c = celularSelecionado() ?? estado.celulares[0];
-      if (!c) return null;
-      return { id: c.id, nome: estado.celulares.length > 1 ? `Celular ${numeroCelular(c)}` : 'Celular' };
+    lerGaussimetros: () => estado.gaussimetros.map((g) => ({ id: g.id, leitura: leituraDe(g) })),
+    gaussimetroDoGrafico: () => {
+      const g = gaussimetroSelecionado() ?? estado.gaussimetros[0];
+      if (!g) return null;
+      return { id: g.id, nome: nomeGaussimetro(g), unidade: g.unidade };
     },
     medirLinha,
     aoMudar: () => atualizarControles(),
@@ -1318,6 +1476,8 @@ export function montarCampoMagnetico(raiz) {
   entradaCorrente.addEventListener('input', aoMudarCorrente);
   entradaVoltas.addEventListener('input', aoMudarVoltas);
   entradaArquivo.addEventListener('change', aoEscolherArquivo);
+  janelaInfo.addEventListener('close', aoFecharInfo);
+  janelaInfo.addEventListener('click', aoClicarNaJanela);
 
   atualizarControles();
   const observador = new ResizeObserver(() => redimensionar());
@@ -1329,6 +1489,7 @@ export function montarCampoMagnetico(raiz) {
     desmontado = true;
     observador.disconnect();
     grafico.destruir();
+    fecharInfo();
     raiz.removeEventListener('click', aoClicar);
     document.removeEventListener('pointerdown', aoTocarFora);
     document.removeEventListener('keydown', aoTeclarNaPagina);

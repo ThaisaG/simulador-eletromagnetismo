@@ -10,7 +10,7 @@ const MODULOS = [
   {
     titulo: 'Campo Magnético',
     descricao:
-      'Ímãs, fio, espira e solenoide, bússolas, celular-magnetômetro com gráficos (como o phyphox), campo da Terra e régua.',
+      'Ímãs, fio, espira e solenoide, bússolas, gaussímetro com gráficos (µT, mT e G), campo da Terra e régua.',
     icone: '<span class="mini-ima"><span>S</span><span>N</span></span>',
     rota: '#/campo-magnetico',
   },

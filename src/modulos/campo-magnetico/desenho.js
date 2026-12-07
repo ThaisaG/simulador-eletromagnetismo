@@ -11,7 +11,6 @@ export const CORES = {
   sul: '#1f4e8c',
   linha: 'rgba(60, 72, 88, 0.55)',
   bussolaAro: 'rgba(60, 60, 60, 0.35)',
-  sensor: '#2e7d32',
   selecao: '#b3541e',
   texto: '#1d1d1d',
 };
@@ -570,28 +569,57 @@ function contornoSelecao(ctx, caminho) {
 }
 
 /**
- * Medidas do celular virtual, em pixels, no referencial do celular
- * (origem no sensor; v cresce para baixo do aparelho).
+ * Medidas da sonda do gaussímetro, em pixels, no referencial da sonda:
+ * origem na ponta (o sensor Hall, onde o campo é medido) e v crescendo
+ * da ponta para o cabo.
  */
-export const CELULAR_PX = { largura: 38, altura: 68, topo: -12, raioCanto: 8 };
+export const SONDA_PX = { haste: 46, cabo: 34, larguraHaste: 4, larguraCabo: 12 };
+/** Comprimento total da sonda (px). */
+export const COMPRIMENTO_SONDA = SONDA_PX.haste + SONDA_PX.cabo;
+
+/** Mostrador digital do gaussímetro (px). */
+export const MOSTRADOR_PX = { largura: 140, altura: 112 };
+
+/** Unidades do seletor do mostrador, na ordem dos botões. */
+const BOTOES_UNIDADE = [
+  ['uT', 'µT'],
+  ['mT', 'mT'],
+  ['G', 'G'],
+];
 
 /**
- * Celular virtual (magnetômetro). `p` é a posição do sensor (px).
- * `angDoCampo` é a direção do campo na tela (rad) ou null; aparece como
- * uma setinha na tela do celular.
+ * Partes "clicáveis" do mostrador cujo canto de cima à esquerda está em
+ * (x, y): o botão ⓘ e os três botões de unidade.
+ * @returns {{info:{x:number,y:number,r:number},
+ *            unidades:Array<{unidade:string,x:number,y:number,w:number,h:number}>}}
  */
-export function desenharCelular(ctx, p, angulo, angDoCampo, numero, selecionado) {
-  const { largura: w, altura: h, topo, raioCanto } = CELULAR_PX;
+export function partesDoMostrador(x, y) {
+  const { largura: w } = MOSTRADOR_PX;
+  const lw = (w - 12) / 3;
+  return {
+    info: { x: x + w - 15, y: y + 12, r: 10 },
+    unidades: BOTOES_UNIDADE.map(([unidade], i) => ({ unidade, x: x + 6 + i * lw, y: y + 84, w: lw, h: 22 })),
+  };
+}
+
+/** Caminho de um retângulo de cantos arredondados. */
+function retanguloRedondo(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
+}
+
+/**
+ * Sonda do gaussímetro: haste fina com o sensor Hall na ponta e o cabo.
+ * `p` é a ponta (px); `angulo` = 0 com a ponta para cima.
+ */
+export function desenharSonda(ctx, p, angulo, selecionada) {
+  const { haste, cabo, larguraHaste: lh, larguraCabo: lc } = SONDA_PX;
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(angulo);
-  const caixa = (folga, raio) => {
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(-w / 2 - folga, topo - folga, w + 2 * folga, h + 2 * folga, raio);
-    else ctx.rect(-w / 2 - folga, topo - folga, w + 2 * folga, h + 2 * folga);
-  };
-  if (selecionado) {
-    caixa(5, raioCanto + 5);
+  if (selecionada) {
+    retanguloRedondo(ctx, -lc / 2 - 7, -9, lc + 14, haste + cabo + 16, 9);
     ctx.fillStyle = 'rgba(179, 84, 30, 0.12)';
     ctx.fill();
     ctx.strokeStyle = CORES.selecao;
@@ -600,44 +628,35 @@ export function desenharCelular(ctx, p, angulo, angDoCampo, numero, selecionado)
     ctx.stroke();
     ctx.setLineDash([]);
   }
+  // haste metálica
+  const g = ctx.createLinearGradient(-lh / 2, 0, lh / 2, 0);
+  g.addColorStop(0, '#78909c');
+  g.addColorStop(0.5, '#eceff1');
+  g.addColorStop(1, '#78909c');
+  ctx.fillStyle = g;
+  ctx.fillRect(-lh / 2, 2, lh, haste);
+  // cabo (onde se segura a sonda)
   ctx.shadowColor = 'rgba(0,0,0,0.3)';
-  ctx.shadowBlur = 6;
-  ctx.shadowOffsetY = 2;
-  caixa(0, raioCanto);
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 1;
+  retanguloRedondo(ctx, -lc / 2, haste, lc, cabo, 4);
   ctx.fillStyle = '#263238';
   ctx.fill();
   ctx.shadowColor = 'transparent';
-  // tela do celular
-  const telaTopo = topo + 9;
-  const telaAlt = h - 18;
-  ctx.fillStyle = '#e3f2fd';
-  ctx.fillRect(-w / 2 + 3, telaTopo, w - 6, telaAlt);
-  // número do celular
-  ctx.fillStyle = '#37474f';
-  ctx.font = 'bold 10px system-ui, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillText(String(numero), -w / 2 + 6, telaTopo + 3);
-  // setinha do campo, no meio da tela
-  if (angDoCampo !== null) {
-    const cx = 0;
-    const cy = telaTopo + telaAlt / 2 + 4;
-    const a = angDoCampo - angulo;
-    const L = 11;
-    const ini = { x: cx - L * Math.cos(a), y: cy - L * Math.sin(a) };
-    const fim = { x: cx + L * Math.cos(a), y: cy + L * Math.sin(a) };
-    ctx.strokeStyle = '#2e7d32';
-    ctx.fillStyle = '#2e7d32';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(ini.x, ini.y);
-    ctx.lineTo(fim.x, fim.y);
-    ctx.stroke();
-    desenharSeta(ctx, fim, { x: fim.x + Math.cos(a), y: fim.y + Math.sin(a) }, 6);
-  }
-  // sensor (o ponto onde o campo é medido), no alto do aparelho
+  ctx.strokeStyle = '#546e7a';
+  ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.arc(0, 0, 4, 0, Math.PI * 2);
+  for (let k = 1; k <= 3; k++) {
+    ctx.moveTo(-lc / 2 + 3, haste + 6 + k * 5);
+    ctx.lineTo(lc / 2 - 3, haste + 6 + k * 5);
+  }
+  ctx.stroke();
+  // sensor Hall: a plaquinha na ponta
+  ctx.fillStyle = '#37474f';
+  ctx.fillRect(-3.5, -1, 7, 9);
+  // o ponto de medida
+  ctx.beginPath();
+  ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
   ctx.fillStyle = '#ff7043';
   ctx.fill();
   ctx.lineWidth = 1.5;
@@ -646,33 +665,117 @@ export function desenharCelular(ctx, p, angulo, angDoCampo, numero, selecionado)
   ctx.restore();
 }
 
-/** Caixa com várias linhas de texto (leitura do celular). */
-export function desenharCaixaTexto(ctx, linhas, x, y, largura, cor) {
-  const alturaLinha = 17;
-  const h = linhas.length * alturaLinha + 8;
+/**
+ * Fio que liga o fim do cabo da sonda (`de`, saindo na direção `dir`) ao
+ * mostrador (`ate`, entrando na direção `dirAte`).
+ */
+export function desenharFioSonda(ctx, de, dir, ate, dirAte) {
+  const d = Math.max(30, Math.min(90, Math.hypot(ate.x - de.x, ate.y - de.y) / 2));
   ctx.save();
-  ctx.fillStyle = 'rgba(255,255,255,0.95)';
-  ctx.strokeStyle = cor;
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#263238';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(x, y, largura, h, 6);
-  else ctx.rect(x, y, largura, h);
+  ctx.moveTo(de.x, de.y);
+  ctx.bezierCurveTo(de.x + dir.x * d, de.y + dir.y * d, ate.x + dirAte.x * d, ate.y + dirAte.y * d, ate.x, ate.y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Mostrador digital do gaussímetro, com o canto de cima à esquerda em
+ * (x, y).
+ * @param {object} m
+ * @param {string} m.titulo ex.: "Gaussímetro 1"
+ * @param {Array<{rotulo:string, valor:string, cor?:string}>|null} m.linhas
+ *   Bx, By e |B| já formatados; null quando a ponta está dentro de um ímã
+ * @param {string} [m.aviso] texto quando não há leitura
+ * @param {string} m.unidade 'uT', 'mT' ou 'G'
+ * @param {boolean} m.selecionado
+ */
+export function desenharMostrador(ctx, x, y, m) {
+  const { largura: w, altura: h } = MOSTRADOR_PX;
+  ctx.save();
+  if (m.selecionado) {
+    retanguloRedondo(ctx, x - 5, y - 5, w + 10, h + 10, 12);
+    ctx.strokeStyle = CORES.selecao;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // caixa do aparelho
+  ctx.shadowColor = 'rgba(0,0,0,0.3)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 2;
+  retanguloRedondo(ctx, x, y, w, h, 9);
+  ctx.fillStyle = '#eceff1';
   ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#37474f';
+  ctx.stroke();
+  // nome
+  ctx.fillStyle = '#263238';
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(m.titulo, x + 8, y + 12.5);
+  // botão "Mais informações" (ⓘ)
+  const partes = partesDoMostrador(x, y);
+  const { info } = partes;
+  ctx.beginPath();
+  ctx.arc(info.x, info.y, 8, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = '#1f4e8c';
+  ctx.stroke();
+  ctx.fillStyle = '#1f4e8c';
+  ctx.font = 'bold 11px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('i', info.x, info.y + 0.5);
+  // visor de cristal líquido
+  retanguloRedondo(ctx, x + 6, y + 24, w - 12, 56, 4);
+  ctx.fillStyle = '#c5d6b8';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#7d8f73';
   ctx.stroke();
   ctx.textBaseline = 'middle';
-  linhas.forEach((l, i) => {
-    const yy = y + 4 + alturaLinha * (i + 0.5);
-    ctx.font = `${l.negrito ? 'bold ' : ''}13px system-ui, sans-serif`;
-    ctx.fillStyle = l.cor ?? CORES.texto;
-    ctx.textAlign = 'left';
-    ctx.fillText(l.rotulo, x + 7, yy);
-    if (l.valor !== undefined) {
+  if (m.linhas) {
+    m.linhas.forEach((l, i) => {
+      const yy = y + 24 + 4 + 16 * (i + 0.5);
+      ctx.font = `bold 12px system-ui, sans-serif`;
+      ctx.fillStyle = l.cor ?? '#1b2a1b';
+      ctx.textAlign = 'left';
+      ctx.fillText(l.rotulo, x + 11, yy);
+      ctx.font = `bold 13px ui-monospace, Menlo, Consolas, monospace`;
+      ctx.fillStyle = '#1b2a1b';
       ctx.textAlign = 'right';
-      ctx.fillText(l.valor, x + largura - 7, yy);
-    }
-  });
+      ctx.fillText(l.valor, x + w - 11, yy);
+    });
+  } else {
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.fillStyle = '#1b2a1b';
+    ctx.textAlign = 'center';
+    ctx.fillText(m.aviso ?? '', x + w / 2, y + 52);
+  }
+  // seletor de unidade
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  for (const [i, b] of partes.unidades.entries()) {
+    const ligado = b.unidade === m.unidade;
+    retanguloRedondo(ctx, b.x + 1, b.y, b.w - 2, b.h, 5);
+    ctx.fillStyle = ligado ? '#1f4e8c' : '#ffffff';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#1f4e8c';
+    ctx.stroke();
+    ctx.fillStyle = ligado ? '#ffffff' : '#1f4e8c';
+    ctx.fillText(BOTOES_UNIDADE[i][1], b.x + b.w / 2, b.y + b.h / 2 + 0.5);
+  }
   ctx.restore();
-  return h;
 }
 
 /** Cor da linha de medida (B × distância). */

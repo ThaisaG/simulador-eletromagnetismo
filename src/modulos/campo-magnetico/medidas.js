@@ -1,11 +1,12 @@
 /**
- * Medidas do "celular virtual" (magnetômetro), como no aplicativo phyphox:
- *  - leitura de Bx, By e |B| nos eixos do próprio celular;
+ * Medidas do gaussímetro virtual (sonda com sensor Hall na ponta):
+ *  - leitura de Bx, By e |B| nos eixos da sonda;
+ *  - unidades: µT, mT e G (gauss);
  *  - medida de |B| ao longo de uma linha (gráfico B × distância), com a
  *    curva teórica dos "dipolos ideais" (B ∝ 1/r³) e dos fios (B ∝ 1/r);
  *  - arquivos CSV: gerar (exportar) e ler (importar, inclusive do phyphox).
  *
- * Unidades das medidas: campo em µT e distância em cm (como na tela).
+ * Unidades internas das medidas: campo em µT e distância em cm (como na tela).
  */
 import { campoTotal } from './fisica.js';
 import { dentroDaFonte, ehCorrente, montarFontes } from './fontes.js';
@@ -15,18 +16,51 @@ import { ESPIRA, SOLENOIDE } from './correntes.js';
 const T_PARA_UT = 1e6;
 
 /**
- * Leitura do magnetômetro de um celular girado de `angulo` (rad) na tela.
- * Como no celular de verdade: x aponta para a direita do aparelho e y para
- * o alto dele (para a parte de cima da tela do celular).
+ * Unidades do mostrador do gaussímetro. `fator` converte µT na unidade:
+ * 1 mT = 1000 µT; 1 G = 100 µT (e 1 T = 10 000 G).
+ */
+export const UNIDADES = {
+  uT: { simbolo: 'µT', nome: 'microtesla', fator: 1, casasMax: 2 },
+  mT: { simbolo: 'mT', nome: 'militesla', fator: 1e-3, casasMax: 5 },
+  G: { simbolo: 'G', nome: 'gauss', fator: 1e-2, casasMax: 4 },
+};
+
+/** Converte um campo em µT para a unidade escolhida ('uT', 'mT' ou 'G'). */
+export function converterCampo(microtesla, unidade) {
+  return microtesla * UNIDADES[unidade].fator;
+}
+
+const formatos = new Map();
+/** Campo (em µT) escrito na unidade escolhida, com 3 algarismos
+ *  significativos e vírgula decimal. Ex.: 345 µT = "0,345 mT" = "3,45 G".
+ *  A menor divisão do mostrador é 0,01 µT (= 0,00001 mT = 0,0001 G). */
+export function formatarCampo(microtesla, unidade) {
+  const { casasMax } = UNIDADES[unidade];
+  let v = converterCampo(microtesla, unidade);
+  if (Math.abs(v) < 0.5 * 10 ** -casasMax) v = 0;
+  const a = Math.abs(v);
+  const casas = a === 0 ? 0 : Math.max(0, Math.min(casasMax, 2 - Math.floor(Math.log10(a))));
+  if (!formatos.has(casas)) {
+    formatos.set(casas, new Intl.NumberFormat('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }));
+  }
+  // −0 aparece como 0
+  const texto = formatos.get(casas).format(v).replace(/^-(?=[0,]+$)/, '');
+  return `${texto} ${UNIDADES[unidade].simbolo}`;
+}
+
+/**
+ * Leitura do gaussímetro, com a sonda girada de `angulo` (rad) na tela.
+ * y aponta ao longo da haste, para a ponta (onde fica o sensor Hall); x é
+ * perpendicular à haste, para a direita de quem olha para a ponta.
  *
  * @param {{bx:number, by:number}} campo campo no ponto, eixos da tela (T)
- * @param {number} angulo giro do celular (0 = em pé, com o alto para cima)
+ * @param {number} angulo giro da sonda (0 = ponta para cima na tela)
  * @returns {{bx:number, by:number, b:number}} em µT
  */
-export function leituraDoCelular(campo, angulo) {
+export function leituraDaSonda(campo, angulo) {
   const c = Math.cos(angulo);
   const s = Math.sin(angulo);
-  // na tela, y cresce para baixo; o "alto" do celular é (sen a, −cos a)
+  // na tela, y cresce para baixo; a direção da ponta é (sen a, −cos a)
   const bx = (campo.bx * c + campo.by * s) * T_PARA_UT;
   const by = (campo.bx * s - campo.by * c) * T_PARA_UT;
   return { bx, by, b: Math.hypot(bx, by) };
@@ -159,34 +193,44 @@ export function gerarCsv(cabecalho, linhas) {
 }
 
 /** Cabeçalho do CSV de B × tempo: as mesmas colunas do phyphox. */
-export const CABECALHO_TEMPO = [
-  'Tempo (s)',
-  'Campo magnético x (µT)',
-  'Campo magnético y (µT)',
-  'Campo magnético z (µT)',
-  'Campo absoluto (µT)',
-];
+export function cabecalhoTempo(unidade = 'uT') {
+  const u = UNIDADES[unidade].simbolo;
+  return [
+    'Tempo (s)',
+    `Campo magnético x (${u})`,
+    `Campo magnético y (${u})`,
+    `Campo magnético z (${u})`,
+    `Campo absoluto (${u})`,
+  ];
+}
 
 /** Cabeçalho do CSV de B × distância. */
-export const CABECALHO_DISTANCIA = [
-  'Distância (cm)',
-  'Campo absoluto simulado (µT)',
-  'Campo absoluto teórico (µT)',
-];
+export function cabecalhoDistancia(unidade = 'uT') {
+  const u = UNIDADES[unidade].simbolo;
+  return ['Distância (cm)', `Campo absoluto simulado (${u})`, `Campo absoluto teórico (${u})`];
+}
 
-/** CSV de uma série B × tempo: amostras { t, bx, by, b }. */
-export function csvTempo(amostras) {
+export const CABECALHO_TEMPO = cabecalhoTempo();
+export const CABECALHO_DISTANCIA = cabecalhoDistancia();
+
+/** CSV de uma série B × tempo: amostras { t, bx, by, b } (em µT),
+ *  escrito na unidade escolhida. */
+export function csvTempo(amostras, unidade = 'uT') {
+  const f = UNIDADES[unidade].fator;
   return gerarCsv(
-    CABECALHO_TEMPO,
-    amostras.map((a) => [a.t, a.bx, a.by, 0, a.b]),
+    cabecalhoTempo(unidade),
+    amostras.map((a) => [a.t, a.bx * f, a.by * f, 0, a.b * f]),
   );
 }
 
-/** CSV de uma medida B × distância: pontos { d, b, bTeorico }. */
-export function csvDistancia(pontos) {
+/** CSV de uma medida B × distância: pontos { d, b, bTeorico } (em µT),
+ *  escrito na unidade escolhida. */
+export function csvDistancia(pontos, unidade = 'uT') {
+  const f = UNIDADES[unidade].fator;
+  const vezes = (v) => (v === null ? null : v * f);
   return gerarCsv(
-    CABECALHO_DISTANCIA,
-    pontos.map((p) => [p.d, p.b, p.bTeorico]),
+    cabecalhoDistancia(unidade),
+    pontos.map((p) => [p.d, vezes(p.b), vezes(p.bTeorico)]),
   );
 }
 
@@ -219,12 +263,32 @@ function descobrirSeparador(linha) {
   return ',';
 }
 
-/** Qual grandeza está numa coluna, pelo nome. */
-function tipoDaColuna(nome) {
-  const n = nome
+/** Nome da coluna simplificado: minúsculo e sem acentos. */
+const simplificar = (nome) =>
+  nome
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
+    .replace(/[\u0300-\u036f]/g, '');
+
+/**
+ * Fator que converte a unidade da coluna em µT, pelo que está entre
+ * parênteses ou colchetes no nome. Sem unidade: µT (como no phyphox).
+ */
+function fatorDaColuna(nome) {
+  const m = /[([]\s*([^)\]]+?)\s*[)\]]/.exec(nome);
+  const u = (m ? m[1] : '').replace(/\s/g, '');
+  if (/^(µt|μt|ut|microtesla)$/i.test(u)) return 1;
+  if (/^(mt|militesla)$/i.test(u) && u !== 'MT') return 1e3;
+  if (/^(g|gauss)$/i.test(u)) return 100;
+  if (/^(mg|miligauss)$/i.test(u) && u !== 'MG') return 0.1;
+  if (/^(nt|nanotesla)$/i.test(u)) return 1e-3;
+  if (/^(t|tesla)$/i.test(u)) return 1e6;
+  return 1;
+}
+
+/** Qual grandeza está numa coluna, pelo nome. */
+function tipoDaColuna(nome) {
+  const n = simplificar(nome);
   if (n.includes('dist')) return 'd';
   if (n.includes('tempo') || n.includes('time')) return 't';
   if (n.includes('teoric') || n.includes('theor')) return 'teorico';
@@ -232,6 +296,9 @@ function tipoDaColuna(nome) {
   if (/(^|[^a-z])b?x([^a-z]|$)/.test(n)) return 'bx';
   if (/(^|[^a-z])b?y([^a-z]|$)/.test(n)) return 'by';
   if (/(^|[^a-z])b?z([^a-z]|$)/.test(n)) return 'bz';
+  // "B (gauss)", "Campo (mT)"...: sem eixo, é a intensidade do campo
+  const semUnidade = n.replace(/[([].*$/, '').trim();
+  if (semUnidade === 'b' || /campo|field|magnet|gauss|tesla/.test(n)) return 'b';
   return null;
 }
 
@@ -242,6 +309,9 @@ function tipoDaColuna(nome) {
  * vírgula decimal.
  *
  * @param {string} texto conteúdo do arquivo
+ * As colunas de campo podem estar em µT, mT, G (gauss) ou T: a unidade
+ * entre parênteses no nome da coluna é convertida para µT.
+ *
  * @returns {{tipo:'tempo'|'distancia', x:number[], b:number[],
  *            bx:number[]|null, by:number[]|null, bz:number[]|null}}
  *   x = tempo (s) ou distância (cm); campos em µT.
@@ -263,8 +333,10 @@ export function lerCsv(texto) {
   const temCabecalho = primeira.some((c) => c !== '' && Number.isNaN(numero(c)));
   // sem cabeçalho: a ordem das colunas do phyphox (t, x, y, z, |B|)
   let tipos = ['t', 'bx', 'by', 'bz', 'b'];
+  let fatores = tipos.map(() => 1);
   if (temCabecalho) {
     tipos = primeira.map(tipoDaColuna);
+    fatores = primeira.map(fatorDaColuna);
     linhas.shift();
     // colunas sem nome reconhecido: a primeira é o eixo x do gráfico
     if (!tipos.includes('t') && !tipos.includes('d')) tipos[0] = 't';
@@ -289,7 +361,9 @@ export function lerCsv(texto) {
     bz: iBz >= 0 ? [] : null,
   };
   for (const linha of linhas) {
-    const c = separar(linha, separador).map(numero);
+    const c = separar(linha, separador).map((v, i) =>
+      i === iX ? numero(v) : numero(v) * (fatores[i] ?? 1),
+    );
     const x = c[iX];
     const bx = iBx >= 0 ? c[iBx] : 0;
     const by = iBy >= 0 ? c[iBy] : 0;

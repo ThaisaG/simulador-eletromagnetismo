@@ -5,10 +5,13 @@ import { BARRA } from '../src/modulos/campo-magnetico/imas.js';
 import { SOLENOIDE } from '../src/modulos/campo-magnetico/correntes.js';
 import {
   CABECALHO_TEMPO,
+  UNIDADES,
+  converterCampo,
   csvDistancia,
   csvTempo,
+  formatarCampo,
   inclinacaoLogLog,
-  leituraDoCelular,
+  leituraDaSonda,
   lerCsv,
   medirAoLongoDaLinha,
 } from '../src/modulos/campo-magnetico/medidas.js';
@@ -123,22 +126,48 @@ describe('Inclinação log × log', () => {
   });
 });
 
-describe('Leitura do celular virtual (eixos do aparelho)', () => {
+describe('Leitura do gaussímetro (eixos da sonda)', () => {
   const campo = { bx: 30e-6, by: -40e-6 }; // na tela: para a direita e para cima
 
-  it('celular em pé: x para a direita, y para o alto do celular', () => {
-    const l = leituraDoCelular(campo, 0);
+  it('sonda com a ponta para cima: x para a direita, y ao longo da haste (para a ponta)', () => {
+    const l = leituraDaSonda(campo, 0);
     expect(l.bx).toBeCloseTo(30, 9);
     expect(l.by).toBeCloseTo(40, 9);
     expect(l.b).toBeCloseTo(50, 9);
   });
 
-  it('girar o celular muda Bx e By, mas não |B|', () => {
-    // celular deitado, com o alto virado para a direita da tela
-    const l = leituraDoCelular(campo, Math.PI / 2);
-    expect(l.bx).toBeCloseTo(-40, 9); // a direita do celular aponta para baixo na tela
+  it('girar a sonda muda Bx e By, mas não |B|', () => {
+    // sonda deitada, com a ponta virada para a direita da tela
+    const l = leituraDaSonda(campo, Math.PI / 2);
+    expect(l.bx).toBeCloseTo(-40, 9); // o x da sonda aponta para baixo na tela
     expect(l.by).toBeCloseTo(30, 9);
-    for (const a of [0.3, 1, 2.5, -1.2]) expect(leituraDoCelular(campo, a).b).toBeCloseTo(50, 9);
+    for (const a of [0.3, 1, 2.5, -1.2]) expect(leituraDaSonda(campo, a).b).toBeCloseTo(50, 9);
+  });
+});
+
+describe('Unidades do gaussímetro (µT, mT e G)', () => {
+  it('1 G = 100 µT, 1 mT = 1000 µT e 1 T = 10 000 G', () => {
+    expect(converterCampo(100, 'G')).toBeCloseTo(1, 12);
+    expect(converterCampo(1000, 'mT')).toBeCloseTo(1, 12);
+    expect(converterCampo(1e6, 'G')).toBeCloseTo(10000, 9); // 1 T
+    expect(converterCampo(1e6, 'mT')).toBeCloseTo(1000, 9); // 1 T
+    expect(converterCampo(42, 'uT')).toBe(42);
+    expect(Object.values(UNIDADES).map((u) => u.simbolo)).toEqual(['µT', 'mT', 'G']);
+  });
+
+  it('escreve o valor com 3 algarismos significativos e vírgula decimal', () => {
+    expect(formatarCampo(345, 'uT')).toBe('345 µT');
+    expect(formatarCampo(345, 'mT')).toBe('0,345 mT');
+    expect(formatarCampo(345, 'G')).toBe('3,45 G');
+    expect(formatarCampo(25, 'G')).toBe('0,250 G'); // campo da Terra
+    expect(formatarCampo(24.68, 'uT')).toBe('24,7 µT');
+    expect(formatarCampo(5000, 'G')).toBe('50,0 G'); // ímã de geladeira
+    expect(formatarCampo(0, 'mT')).toBe('0 mT');
+    // a menor divisão é 0,01 µT: o que for menor aparece como zero
+    expect(formatarCampo(-1e-9, 'uT')).toBe('0 µT');
+    expect(formatarCampo(3e-4, 'G')).toBe('0 G');
+    expect(formatarCampo(0.0345, 'uT')).toBe('0,03 µT');
+    expect(formatarCampo(-12.3, 'uT')).toBe('-12,3 µT');
   });
 });
 
@@ -209,6 +238,27 @@ describe('Arquivos CSV', () => {
     const d = lerCsv('0,1,2,2,3\n1,0,0,5,5\n');
     expect(d.x).toEqual([0, 1]);
     expect(d.b).toEqual([3, 5]);
+  });
+
+  it('exporta na unidade escolhida e, ao importar, converte de volta para µT', () => {
+    const amostras = [{ t: 0.1, bx: 300, by: -400, b: 500 }];
+    const csvG = csvTempo(amostras, 'G');
+    expect(csvG.split('\r\n')[0]).toContain('"Campo absoluto (G)"');
+    expect(csvG.split('\r\n')[1]).toBe('0,1;3;-4;0;5');
+    const lido = lerCsv(csvG);
+    expect(lido.b[0]).toBeCloseTo(500, 9);
+    expect(lido.bx[0]).toBeCloseTo(300, 9);
+    const pontos = [{ d: 2, b: 1500, bTeorico: null }];
+    const csvMt = csvDistancia(pontos, 'mT');
+    expect(csvMt).toContain('"Campo absoluto simulado (mT)"');
+    expect(csvMt.split('\r\n')[1]).toBe('2;1,5;');
+    expect(lerCsv(csvMt).b[0]).toBeCloseTo(1500, 9);
+  });
+
+  it('lê colunas em gauss, mT ou tesla de outros aparelhos', () => {
+    expect(lerCsv('t (s),B (gauss)\n0,2.5\n').b[0]).toBeCloseTo(250, 9);
+    expect(lerCsv('t (s);B [mT]\n0;0,05\n').b[0]).toBeCloseTo(50, 9);
+    expect(lerCsv('t (s),B (T)\n0,0.00003\n').b[0]).toBeCloseTo(30, 9);
   });
 
   it('avisa quando o arquivo não tem medidas de campo', () => {
