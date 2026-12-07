@@ -29,6 +29,11 @@ export { ehCorrente };
 
 let proximoId = 1;
 
+/** Um identificador novo, para um objeto criado sem criarFonte (pedaços de ímã). */
+export function novoIdDeFonte() {
+  return proximoId++;
+}
+
 /** Cria um ímã ou uma fonte de corrente, com um identificador único. */
 export function criarFonte(tipo, x = 0, y = 0, angulo = 0) {
   const obj = ehCorrente(tipo) ? criarCorrente(tipo, x, y, angulo) : criarIma(tipo, x, y, angulo);

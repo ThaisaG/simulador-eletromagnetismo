@@ -2,7 +2,8 @@
  * Funções de desenho no Canvas 2D (sem física aqui).
  * Coordenadas em pixels de tela, exceto quando indicado.
  */
-import { BARRA, DISCO, FERRADURA, amostrarContorno } from './imas.js';
+import { BARRA, DISCO, FERRADURA, amostrarContorno, comprimentoDaBarra } from './imas.js';
+import { dominiosDaBarra } from './quebrar.js';
 import { marcasRegua } from './regua.js';
 
 export const CORES = {
@@ -131,16 +132,20 @@ const contornosSelecao = {};
  * @param {{x:number,y:number}} centro posição do ímã em pixels
  * @param {number} escala pixels por metro
  * @param {boolean} selecionado
+ * @param {{verDentro?: boolean}} [opcoes] verDentro: mostra os domínios
+ *   magnéticos (setinhas do Sul para o Norte) dentro da barra
  */
-export function desenharIma(ctx, ima, centro, escala, selecionado) {
+export function desenharIma(ctx, ima, centro, escala, selecionado, opcoes = {}) {
   ctx.save();
   ctx.translate(centro.x, centro.y);
   ctx.rotate(ima.angulo);
 
   if (selecionado) {
-    contornosSelecao[ima.tipo] ??= amostrarContorno(ima.tipo, 0.004, 160);
+    const comp = ima.tipo === 'barra' ? comprimentoDaBarra(ima) : 0;
+    const chave = `${ima.tipo}:${comp}`;
+    contornosSelecao[chave] ??= amostrarContorno(ima.tipo, 0.004, 160, comp || undefined);
     ctx.beginPath();
-    for (const p of contornosSelecao[ima.tipo]) ctx.lineTo(p.x * escala, p.y * escala);
+    for (const p of contornosSelecao[chave]) ctx.lineTo(p.x * escala, p.y * escala);
     ctx.closePath();
     ctx.fillStyle = 'rgba(179, 84, 30, 0.12)';
     ctx.fill();
@@ -159,19 +164,30 @@ export function desenharIma(ctx, ima, centro, escala, selecionado) {
   let posS;
 
   if (ima.tipo === 'barra') {
-    const L = BARRA.comprimento * escala;
+    const L = comprimentoDaBarra(ima) * escala;
     const W = BARRA.largura * escala;
     ctx.fillStyle = CORES.sul;
     ctx.fillRect(-L / 2, -W / 2, L / 2, W);
     ctx.shadowColor = 'transparent';
     ctx.fillStyle = CORES.norte;
     ctx.fillRect(0, -W / 2, L / 2, W);
+    if (opcoes.verDentro) desenharDominios(ctx, ima, escala);
+    if (opcoes.verDentro || L < 34) {
+      // letras do lado de fora, junto de cada ponta: não escondem as setas
+      // e cabem até nos pedaços pequenos
+      const pequeno = L < 34;
+      tamanhoLetra = pequeno ? 10 : 13;
+      const m = pequeno ? 0 : Math.min(L / 4, 9);
+      posN = { x: L / 2 - m, y: -W / 2 - tamanhoLetra * 0.8, fora: true };
+      posS = { x: -L / 2 + m, y: -W / 2 - tamanhoLetra * 0.8, fora: true };
+    } else {
+      tamanhoLetra = Math.min(W * 0.6, L * 0.4);
+      posN = { x: L / 4, y: 0 };
+      posS = { x: -L / 4, y: 0 };
+    }
     ctx.strokeStyle = 'rgba(0,0,0,0.4)';
     ctx.lineWidth = 1;
     ctx.strokeRect(-L / 2, -W / 2, L, W);
-    tamanhoLetra = W * 0.6;
-    posN = { x: L / 4, y: 0 };
-    posS = { x: -L / 4, y: 0 };
   } else if (ima.tipo === 'disco') {
     const r = DISCO.raio * escala;
     ctx.beginPath();
@@ -222,11 +238,65 @@ export function desenharIma(ctx, ima, centro, escala, selecionado) {
   }
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = `bold ${Math.max(11, Math.round(tamanhoLetra))}px system-ui, sans-serif`;
+  ctx.font = `bold ${Math.max(posN.fora ? 10 : 11, Math.round(tamanhoLetra))}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  letra(ctx, 'N', posN.x, posN.y, ima.angulo);
-  letra(ctx, 'S', posS.x, posS.y, ima.angulo);
+  if (posN.fora) {
+    // fora do ímã: letra na cor do polo, com contorno branco
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffffff';
+    for (const [t, pos, cor] of [['N', posN, CORES.norte], ['S', posS, CORES.sul]]) {
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      ctx.rotate(-ima.angulo);
+      ctx.strokeText(t, 0, 1);
+      ctx.fillStyle = cor;
+      ctx.fillText(t, 0, 1);
+      ctx.restore();
+    }
+  } else {
+    letra(ctx, 'N', posN.x, posN.y, ima.angulo);
+    letra(ctx, 'S', posS.x, posS.y, ima.angulo);
+  }
+  ctx.restore();
+}
+
+/**
+ * Domínios magnéticos dentro da barra: uma grade de setinhas, todas do
+ * Sul para o Norte. O espaçamento é de 0,5 cm, ou 1 cm se a tela for
+ * pequena (setas de pelo menos ~12 px).
+ */
+function desenharDominios(ctx, ima, escala) {
+  const espacamento = 0.005 * escala >= 12 ? 0.005 : 0.01;
+  const passo = espacamento * escala;
+  const meia = passo * 0.34;
+  const ponta = Math.max(3, passo * 0.2);
+  ctx.save();
+  // cada domínio (região), bem de leve
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  for (const d of dominiosDaBarra(ima, espacamento)) {
+    const x = d.x * escala;
+    const y = d.y * escala;
+    ctx.fillRect(x - passo / 2 + 1, y - passo / 2 + 1, passo - 2, passo - 2);
+  }
+  ctx.strokeStyle = '#ffffff';
+  ctx.fillStyle = '#ffffff';
+  ctx.lineWidth = Math.max(1.5, passo * 0.1);
+  ctx.lineCap = 'round';
+  for (const d of dominiosDaBarra(ima, espacamento)) {
+    const x = d.x * escala;
+    const y = d.y * escala;
+    ctx.beginPath();
+    ctx.moveTo(x - meia, y);
+    ctx.lineTo(x + meia - ponta * 0.6, y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + meia, y);
+    ctx.lineTo(x + meia - ponta, y - ponta * 0.7);
+    ctx.lineTo(x + meia - ponta, y + ponta * 0.7);
+    ctx.closePath();
+    ctx.fill();
+  }
   ctx.restore();
 }
 

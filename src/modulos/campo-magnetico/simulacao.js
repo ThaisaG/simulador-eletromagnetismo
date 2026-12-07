@@ -11,7 +11,17 @@
  * economizar bateria em celulares simples.
  */
 import { campoTerra, campoTotal, modulo } from './fisica.js';
-import { TIPOS } from './imas.js';
+import { TIPOS, comprimentoDaBarra } from './imas.js';
+import {
+  MENSAGEM_QUEBRAR,
+  TEXTO_DOMINIOS,
+  pedacosDoGrupo,
+  podeQuebrar,
+  posicoesAfastadas,
+  posicoesParaJuntar,
+  quebrarAoMeio,
+  unirPedacos,
+} from './quebrar.js';
 import {
   CORRENTE,
   ESPIRA,
@@ -27,6 +37,7 @@ import {
   ehCorrente,
   montarFontes,
   nomeDaFonte,
+  novoIdDeFonte,
   podeGirar,
   raioDaFonte,
   sobreAFonte,
@@ -79,6 +90,11 @@ const CAMPO_DESPREZIVEL = 1e-10;
 const TEMPO_MAX_LINHAS = 40;
 const formatoInteiro = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 const formatoForca = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const formatoMomento = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
+const formatoCm = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+/** Duração (s) das animações de quebrar (afastar) e de juntar os pedaços. */
+const DURACAO_AFASTAR = 0.45;
+const DURACAO_JUNTAR = 0.8;
 const MEDIDAS_CORRENTES = { FIO, ESPIRA, SOLENOIDE };
 
 const ICONES = {
@@ -142,9 +158,14 @@ export function montarCampoMagnetico(raiz) {
           </div>
           <label class="controle-deslizante" data-para="ima">
             <span>Força</span>
-            <input type="range" min="0.2" max="3" step="0.1" value="1" data-acao="forca-ima">
+            <input type="range" min="0.1" max="3" step="0.05" value="1" data-acao="forca-ima">
             <output data-saida="forca-ima">1,0 A·m²</output>
           </label>
+          <div class="acoes-barra" data-para="barra">
+            <button type="button" class="botao pequeno" data-acao="quebrar">✂<span> Quebrar ao meio</span></button>
+            <button type="button" class="botao pequeno" data-para="juntar" data-acao="juntar">🧲<span> Juntar</span></button>
+            <button type="button" class="botao pequeno secundario" data-acao="ver-dentro" aria-pressed="false">🔍<span> Ver por dentro</span></button>
+          </div>
           <label class="controle-deslizante" data-para="corrente">
             <span>Corrente</span>
             <input type="range" min="${CORRENTE.min}" max="${CORRENTE.max}" step="${CORRENTE.passo}" value="${CORRENTE.padrao}" data-acao="corrente">
@@ -180,6 +201,10 @@ export function montarCampoMagnetico(raiz) {
           </div>
           <div class="grafico-area"><canvas></canvas></div>
           <p class="grafico-nota" data-saida="nota-grafico" aria-live="polite"></p>
+        </div>
+        <div class="aviso-ima" role="status" hidden>
+          <p data-saida="aviso-ima"></p>
+          <button type="button" class="fechar" data-acao="fechar-aviso" aria-label="Fechar o aviso">✕</button>
         </div>
         <p class="aviso-ferramenta" hidden>Arraste na tela para traçar a linha de medida. <button type="button" class="botao pequeno secundario" data-acao="cancelar-linha">Cancelar</button></p>
       </div>
@@ -252,6 +277,9 @@ export function montarCampoMagnetico(raiz) {
   const notaTerra = $('[data-saida="nota-terra"]');
   const entradaArquivo = $('[data-acao="arquivo"]');
   const avisoFerramenta = $('.aviso-ferramenta');
+  const avisoIma = $('.aviso-ima');
+  const textoAvisoIma = $('[data-saida="aviso-ima"]');
+  const botaoQuebrar = $('[data-acao="quebrar"]');
   const saidaLeitura = $('[data-saida="leitura"]');
   const botoesMenu = raiz.querySelectorAll('[data-menu]');
   const painelGrafico = $('.painel-grafico');
@@ -275,6 +303,7 @@ export function montarCampoMagnetico(raiz) {
     regua: { visivel: false, x: -0.1, y: 0.09, angulo: 0 },
     incluirTerra: true, // o gaussímetro mede também o campo da Terra (se ligado)
     linhaMedida: null, // { a: {x, y}, b: {x, y} } em metros
+    verDentro: false, // mostra os domínios magnéticos dentro das barras
   });
   let estado = estadoInicial();
 
@@ -289,6 +318,7 @@ export function montarCampoMagnetico(raiz) {
   let tempoLinhas = 0; // ms gastos no último cálculo das linhas
   let animando = false; // há agulhas de bússola em movimento?
   let ferramentaLinha = false; // esperando o arraste que traça a linha de medida
+  let transicao = null; // pedaços de ímã se movendo sozinhos (quebrar, juntar)
   // Camada fixa: tudo o que não muda enquanto só as agulhas se mexem
   // (fundo, linhas, grade, ímãs, régua). É redesenhada só quando algo muda.
   const camadaFixa = document.createElement('canvas');
@@ -578,7 +608,7 @@ export function montarCampoMagnetico(raiz) {
     ctx.fillRect(0, 0, largura, altura);
 
     if (estado.mostrarLinhas) {
-      const adiar = arrasto?.mudaCampo && tempoLinhas > TEMPO_MAX_LINHAS;
+      const adiar = (arrasto?.mudaCampo || transicao) && tempoLinhas > TEMPO_MAX_LINHAS;
       if (!linhas && !adiar) {
         const t0 = performance.now();
         linhas = calcularLinhas(estado.imas, montarFontes(estado.imas, terraAtual(), true), vista(), escala);
@@ -592,7 +622,7 @@ export function montarCampoMagnetico(raiz) {
     for (const ima of estado.imas) {
       const centro = paraTela(ima.x, ima.y);
       if (ehCorrente(ima.tipo)) desenharCorrente(ctx, ima, centro, escala, ima === sel, MEDIDAS_CORRENTES);
-      else desenharIma(ctx, ima, centro, escala, ima === sel);
+      else desenharIma(ctx, ima, centro, escala, ima === sel, { verDentro: estado.verDentro });
     }
     if (sel && podeGirar(sel)) {
       const c = paraTela(sel.x, sel.y);
@@ -834,6 +864,7 @@ export function montarCampoMagnetico(raiz) {
   }
 
   function removerSelecionado() {
+    if (transicao) return; // espera os pedaços de ímã pararem
     const ima = selecionado();
     const bussola = bussolaSelecionada();
     const gaussimetro = gaussimetroSelecionado();
@@ -863,6 +894,8 @@ export function montarCampoMagnetico(raiz) {
     const vale = {
       girar: (!!ima && podeGirar(ima)) || !!gaussimetro,
       ima: !!ima && !corrente,
+      barra: ima?.tipo === 'barra',
+      juntar: ima?.tipo === 'barra' && pedacosDoGrupo(estado.imas, ima).length > 1,
       corrente,
       voltas: corrente && ima.tipo !== 'fio',
       solenoide: corrente && ima.tipo === 'solenoide',
@@ -875,7 +908,10 @@ export function montarCampoMagnetico(raiz) {
     if (ima) {
       const iguais = estado.imas.filter((i) => i.tipo === ima.tipo);
       const numero = iguais.length > 1 ? ` ${iguais.indexOf(ima) + 1}` : '';
-      nomeIma.textContent = `${nomeDaFonte(ima)}${numero}`;
+      nomeIma.textContent =
+        ima.fracao !== undefined
+          ? `Pedaço de ímã (${formatoCm.format(comprimentoDaBarra(ima) * 100)} cm)`
+          : `${nomeDaFonte(ima)}${numero}`;
       if (corrente) {
         const v = TIPOS_CORRENTE[ima.tipo].voltas;
         if (v) {
@@ -887,7 +923,8 @@ export function montarCampoMagnetico(raiz) {
         mostrarValoresCorrente(ima);
       } else {
         entradaForca.value = String(ima.momento);
-        saidaForca.textContent = `${formatoForca.format(ima.momento)} A·m²`;
+        saidaForca.textContent = `${formatoMomento.format(ima.momento)} A·m²`;
+        atualizarBotaoQuebrar(ima);
       }
     } else if (bussola) {
       const numero = estado.bussolas.length > 1 ? ` ${estado.bussolas.indexOf(bussola) + 1}` : '';
@@ -911,6 +948,107 @@ export function montarCampoMagnetico(raiz) {
     } else {
       nomeIma.removeAttribute('title');
     }
+  }
+
+  // ---- Quebrar o ímã, juntar os pedaços e ver por dentro ----
+  function atualizarBotaoQuebrar(ima) {
+    const { pode, motivo } = podeQuebrar(ima, estado.imas.length);
+    botaoQuebrar.disabled = !pode || !!transicao;
+    botaoQuebrar.title = motivo;
+  }
+
+  /** Aviso sobre o ímã (embaixo da tela, acima do gráfico se aberto). */
+  function mostrarAviso(texto, tipo) {
+    textoAvisoIma.textContent = texto;
+    avisoIma.dataset.tipo = tipo;
+    avisoIma.style.bottom = grafico.visivel ? `${painelGrafico.offsetHeight + 16}px` : '';
+    avisoIma.hidden = false;
+  }
+
+  function esconderAviso() {
+    avisoIma.hidden = true;
+  }
+
+  /**
+   * Move objetos até as posições `alvos` ({ x, y, angulo }), com uma
+   * animação curta, e depois chama `aoTerminar`.
+   */
+  function animarPara(itens, duracao, aoTerminar) {
+    for (const it of itens) it.de = { x: it.obj.x, y: it.obj.y, angulo: it.obj.angulo };
+    transicao = { t0: performance.now(), duracao: reduzirMovimento ? 0 : duracao, itens, aoTerminar };
+    requestAnimationFrame(quadroTransicao);
+  }
+
+  function quadroTransicao(agora) {
+    if (desmontado || !transicao) return;
+    const { t0, duracao, itens } = transicao;
+    const k = duracao > 0 ? Math.min(1, Math.max(0, (agora - t0) / (duracao * 1000))) : 1;
+    const e = k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2; // começa e termina devagar
+    for (const { obj, de, para } of itens) {
+      obj.x = de.x + (para.x - de.x) * e;
+      obj.y = de.y + (para.y - de.y) * e;
+      const giro = Math.atan2(Math.sin(para.angulo - de.angulo), Math.cos(para.angulo - de.angulo));
+      obj.angulo = de.angulo + giro * e;
+    }
+    campoMudou();
+    if (k < 1) {
+      pedirDesenho();
+      requestAnimationFrame(quadroTransicao);
+      return;
+    }
+    const fim = transicao.aoTerminar;
+    transicao = null;
+    fim?.();
+    limitarPosicoes();
+    campoMudou();
+    selecionar(estado.selecao); // atualiza os botões do painel
+    atualizarControles();
+    pedirDesenho();
+  }
+
+  function quebrarSelecionado() {
+    const ima = selecionado();
+    if (transicao || !podeQuebrar(ima, estado.imas.length).pode) return;
+    const pedacos = quebrarAoMeio(ima, novoIdDeFonte);
+    const i = estado.imas.indexOf(ima);
+    estado.imas.splice(i, 1, ...pedacos);
+    // continua selecionado o pedaço do lado Sul (pode ser quebrado de novo)
+    selecionar({ tipo: 'ima', id: pedacos[0].id });
+    campoMudou();
+    mostrarAviso(MENSAGEM_QUEBRAR, 'quebrar');
+    const alvos = posicoesAfastadas(pedacos);
+    animarPara(
+      pedacos.map((obj, k) => ({ obj, para: alvos[k] })),
+      DURACAO_AFASTAR,
+    );
+    atualizarBotaoQuebrar(pedacos[0]);
+  }
+
+  function juntarSelecionado() {
+    const ancora = selecionado();
+    if (transicao || !ancora) return;
+    const pedacos = pedacosDoGrupo(estado.imas, ancora);
+    if (pedacos.length < 2) return;
+    const { alvos } = posicoesParaJuntar(pedacos, ancora);
+    botaoQuebrar.disabled = true;
+    animarPara(
+      pedacos.filter((p) => p !== ancora).map((obj) => ({ obj, para: alvos.get(obj) })),
+      DURACAO_JUNTAR,
+      () => {
+        const unido = unirPedacos(pedacos, ancora, novoIdDeFonte());
+        const primeiro = Math.min(...pedacos.map((p) => estado.imas.indexOf(p)));
+        estado.imas = estado.imas.filter((i) => !pedacos.includes(i));
+        estado.imas.splice(primeiro, 0, unido);
+        estado.selecao = { tipo: 'ima', id: unido.id };
+        if (avisoIma.dataset.tipo === 'quebrar') esconderAviso();
+      },
+    );
+  }
+
+  function alternarVerDentro() {
+    estado.verDentro = !estado.verDentro;
+    if (estado.verDentro) mostrarAviso(TEXTO_DOMINIOS, 'dominios');
+    else if (avisoIma.dataset.tipo === 'dominios') esconderAviso();
   }
 
   function girar(sentido) {
@@ -1021,6 +1159,7 @@ export function montarCampoMagnetico(raiz) {
 
   function aoPressionar(ev) {
     fecharMenus();
+    if (transicao) return; // pedaços de ímã se movendo sozinhos
     const p = posicaoPonteiro(ev);
     const m = paraMundoTela(p.x, p.y);
     if (ferramentaLinha) {
@@ -1222,6 +1361,7 @@ export function montarCampoMagnetico(raiz) {
     marcar('terra', terra.ligado);
     marcar('regua', regua.visivel);
     marcar('grafico', grafico.visivel);
+    marcar('ver-dentro', estado.verDentro);
     marcar('incluir-terra', estado.incluirTerra && terra.ligado);
     $('[data-acao="incluir-terra"]').disabled = !terra.ligado;
     notaTerra.hidden = terra.ligado;
@@ -1345,10 +1485,16 @@ export function montarCampoMagnetico(raiz) {
     else if (acao === 'girar-dir') girar(1);
     else if (acao === 'inverter') inverterCorrente();
     else if (acao === 'remover') removerSelecionado();
+    else if (acao === 'quebrar') quebrarSelecionado();
+    else if (acao === 'juntar') juntarSelecionado();
+    else if (acao === 'ver-dentro') alternarVerDentro();
+    else if (acao === 'fechar-aviso') esconderAviso();
     else if (acao === 'desselecionar') selecionar(null);
     else if (acao === 'reiniciar') {
       fecharMenus();
       ativarFerramentaLinha(false);
+      transicao = null;
+      esconderAviso();
       estado = estadoInicial();
       grafico.zerar();
       selecionar(null);
@@ -1364,7 +1510,7 @@ export function montarCampoMagnetico(raiz) {
     const sel = selecionado();
     if (!sel) return;
     sel.momento = Number(entradaForca.value);
-    saidaForca.textContent = `${formatoForca.format(sel.momento)} A·m²`;
+    saidaForca.textContent = `${formatoMomento.format(sel.momento)} A·m²`;
     campoMudou();
     pedirDesenho();
   }

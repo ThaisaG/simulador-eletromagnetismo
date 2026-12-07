@@ -6,7 +6,9 @@
  *  - angulo: direção (rad) do "eixo" do ímã:
  *      barra e disco → do polo Sul para o polo Norte;
  *      ferradura     → direção para onde a abertura está virada;
- *  - momento: "força" do ímã (momento magnético), em A·m².
+ *  - momento: "força" do ímã (momento magnético), em A·m²;
+ *  - fracao (só barra, opcional): fração do comprimento da barra inteira,
+ *    para os pedaços de um ímã quebrado (ver quebrar.js). Sem ela, 1.
  *
  * Para calcular o campo:
  *  - barra e disco: um dipolo magnético pontual no centro (ver fisica.js);
@@ -31,6 +33,11 @@ export const FERRADURA = {
   braco: 0.02, // distância do eixo à linha central de cada braço
   espessura: 0.016,
 };
+
+/** Comprimento (m) de um ímã em barra ou de um pedaço dele. */
+export function comprimentoDaBarra(ima) {
+  return BARRA.comprimento * (ima.fracao ?? 1);
+}
 
 let proximoId = 1;
 
@@ -64,14 +71,14 @@ export function paraMundo(ima, xl, yl) {
 
 /** Distância, à frente do centro, até onde fica a alça de girar (m). */
 export function alcanceFrontal(ima) {
-  if (ima.tipo === 'barra') return BARRA.comprimento / 2;
+  if (ima.tipo === 'barra') return comprimentoDaBarra(ima) / 2;
   if (ima.tipo === 'disco') return DISCO.raio;
   return FERRADURA.pontaX;
 }
 
 /** Raio de um círculo que envolve todo o ímã (m). */
 export function raioEnvolvente(ima) {
-  if (ima.tipo === 'barra') return Math.hypot(BARRA.comprimento, BARRA.largura) / 2;
+  if (ima.tipo === 'barra') return Math.hypot(comprimentoDaBarra(ima), BARRA.largura) / 2;
   if (ima.tipo === 'disco') return DISCO.raio;
   const { pontaX, curvaX, braco, espessura } = FERRADURA;
   return Math.max(
@@ -147,7 +154,7 @@ export function contemPonto(ima, x, y, folga = 0) {
   const p = paraLocal(ima, x, y);
   if (ima.tipo === 'barra') {
     return (
-      Math.abs(p.x) <= BARRA.comprimento / 2 + folga &&
+      Math.abs(p.x) <= comprimentoDaBarra(ima) / 2 + folga &&
       Math.abs(p.y) <= BARRA.largura / 2 + folga
     );
   }
@@ -165,10 +172,10 @@ export function contemPonto(ima, x, y, folga = 0) {
  * Contorno do ímã (no referencial local), afastado `afastamento` metros
  * do corpo, como lista de pontos de um polígono fechado.
  */
-function contornoLocal(tipo, afastamento) {
+function contornoLocal(tipo, afastamento, comprimento = BARRA.comprimento) {
   const pts = [];
   if (tipo === 'barra') {
-    const a = BARRA.comprimento / 2 + afastamento;
+    const a = comprimento / 2 + afastamento;
     const b = BARRA.largura / 2 + afastamento;
     pts.push({ x: -a, y: -b }, { x: a, y: -b }, { x: a, y: b }, { x: -a, y: b });
   } else if (tipo === 'disco') {
@@ -203,9 +210,10 @@ function contornoLocal(tipo, afastamento) {
 /**
  * Amostra `n` pontos igualmente espaçados no contorno afastado do ímã,
  * com a normal apontando para fora. Coordenadas locais.
+ * `comprimento` (m) vale só para a barra (pedaços de ímã quebrado).
  */
-export function amostrarContorno(tipo, afastamento, n) {
-  const pol = contornoLocal(tipo, afastamento);
+export function amostrarContorno(tipo, afastamento, n, comprimento) {
+  const pol = contornoLocal(tipo, afastamento, comprimento);
   // área com sinal → orientação do polígono
   let area = 0;
   for (let i = 0; i < pol.length; i++) {

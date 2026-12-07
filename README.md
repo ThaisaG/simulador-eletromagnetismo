@@ -31,6 +31,20 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   painel com a **força** do ímã, os botões de **girar** (↺ e ↻) e o botão
   **Remover**. Para mover, arraste o ímã; para girar, arraste também a bolinha
   redonda que aparece na frente do ímã selecionado.
+- **Quebrar o ímã**: com um ímã em barra selecionado, o botão **✂ Quebrar ao
+  meio** divide o ímã em dois ímãs completos, cada um com polo Norte e polo Sul
+  (os novos polos aparecem nas faces do corte), e aparece a mensagem: "Não existe
+  polo magnético isolado: cada pedaço continua sendo um ímã completo, com polo
+  norte e polo sul." Os pedaços podem ser arrastados e quebrados de novo, até
+  pedaços de 1 cm (e até 12 ímãs e pedaços na tela). Cada pedaço tem força
+  proporcional ao seu tamanho (metade do comprimento, metade da força), e o campo
+  total continua sendo a soma de todos.
+  - **🔍 Ver por dentro**: mostra o interior das barras como uma grade de
+    pequenas setas, os **domínios magnéticos**, todas apontando do S para o N. Ao
+    quebrar, as setas de cada pedaço continuam alinhadas, e por isso cada pedaço
+    ainda é um ímã. Um texto explica os domínios.
+  - **🧲 Juntar**: aproxima os pedaços do mesmo ímã até se encaixarem de novo, na
+    ordem original, formando um só ímã (o pedaço selecionado fica parado).
 - **Correntes elétricas**: **Fio**, **Espira** e **Solenoide**, no menu
   **Adicionar**, colocam
   na tela fontes de campo feitas de fio com corrente (ímãs e correntes, juntos,
@@ -340,7 +354,13 @@ outras coisas:
   cabeçalho, colunas em gauss ou tesla) são lidos corretamente;
 - a agulha da bússola avulsa se alinha ao campo, oscila com amplitude cada vez
   menor, oscila mais rápido em campo mais forte, gira pelo caminho mais curto e o
-  aviso "sem o campo da Terra" aparece só quando deve (`agulha.test.js`).
+  aviso "sem o campo da Terra" aparece só quando deve (`agulha.test.js`);
+- **quebrar o ímã** (`quebrar.test.js`): cada pedaço tem metade do comprimento e
+  da força e continua com polo Norte e polo Sul (na fresta do corte, o campo vai
+  do novo Norte para o novo Sul); longe, os pedaços encostados valem a barra
+  inteira; dá para quebrar até pedaços de 1 cm; juntar encaixa os pedaços na
+  ordem original e devolve o ímã inteiro; e os domínios de cada pedaço são os
+  mesmos que ele tinha antes de quebrar;
 - a **ressonância magnética** (`ressonancia.test.js`): a frequência de Larmor
   (1,5 T → cerca de 63,9 MHz; 3 T → cerca de 127,7 MHz) é proporcional ao campo;
   a condição de ressonância (tolerância de 0,5%) aceita a frequência certa e recusa
@@ -374,6 +394,7 @@ src/modulos/campo-magnetico/       módulo Campo Magnético
   regua.js                         marcas da régua em centímetros
   agulha.js                        movimento da agulha da bússola avulsa
   medidas.js                       gaussímetro (leitura e unidades), medida ao longo da linha e CSV
+  quebrar.js                       quebrar o ímã em barra, juntar os pedaços e domínios magnéticos
   info-gaussimetro.js              texto da janela "Mais informações" do gaussímetro
   grafico.js                       desenho dos gráficos (escala linear e log)
   painel-grafico.js                painel dos gráficos B × tempo e B × distância
