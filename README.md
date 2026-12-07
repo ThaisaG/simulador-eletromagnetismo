@@ -22,8 +22,25 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   painel com a **força** do ímã, os botões de **girar** (↺ e ↻) e o botão
   **Remover**. Para mover, arraste o ímã; para girar, arraste também a bolinha
   redonda que aparece na frente do ímã selecionado.
+- **Correntes elétricas**: os botões **Fio**, **Espira** e **Solenoide** colocam
+  na tela fontes de campo feitas de fio com corrente (ímãs e correntes, juntos,
+  até 6). A tela mostra um "corte" pelo meio:
+  - **Fio**: um fio reto que atravessa a tela. ⊙ quer dizer corrente **saindo** da
+    tela (como a ponta de uma flecha vindo na nossa direção) e ⊗, corrente
+    **entrando** (como a cauda da flecha). As linhas de campo são círculos em
+    volta do fio.
+  - **Espira**: uma volta de fio, de pé, perpendicular à tela. Vemos os dois
+    lugares onde o fio fura a tela: a corrente sai por um (⊙) e entra pelo
+    outro (⊗).
+  - **Solenoide**: uma bobina comprida (10 cm), com muitas voltas. Por dentro, o
+    campo é forte e quase uniforme; por fora, parece o campo de um ímã em barra
+    (as letras N e S mostram os polos).
+- **Controles de cada corrente**: toque na fonte para ajustar a **corrente** (de
+  0,5 A a 10 A) e o **número de voltas** (espira: 1 a 20; solenoide: 5 a 40). O
+  botão **⇄ Inverter** troca o sentido da corrente. A espira e o solenoide podem
+  ser girados; o fio, não (ele é igual em todas as direções).
 - **Soma dos campos**: o campo mostrado é sempre a soma dos campos de todos os ímãs
-  (e da Terra, se estiver ligada).
+  e correntes (e da Terra, se estiver ligada).
 - **Grade de bússolas**: mostra para onde o campo aponta em cada lugar (a ponta
   vermelha é o Norte da agulha). Um botão mostra ou esconde a grade.
 - **Bússolas avulsas**: o botão **Adicionar → Bússola** cria uma bússola maior, que
@@ -36,7 +53,8 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   menor que 10 µT), aparece um aviso: sem o campo da Terra, a agulha não teria
   para onde apontar.
 - **Sensor**: arraste o círculo verde para medir a intensidade do campo, em
-  microtesla (µT). A seta verde mostra a direção do campo naquele ponto.
+  microtesla (µT), ou em militesla (mT) quando passa de 1000 µT
+  (1 mT = 1000 µT). A seta verde mostra a direção do campo naquele ponto.
 - **Linhas de campo**: botão para mostrar ou esconder.
 - **Campo da Terra**: botão para ligar ou desligar, com um controle para a
   intensidade (de 10 a 65 µT). Uma seta no canto da tela indica o **norte
@@ -46,7 +64,7 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   régua para mover e a bolinha da ponta para girar, e meça distâncias na tela.
 
 **Pelo teclado** (no computador): clique na área da simulação e use as **setas**
-para mover o ímã ou a bússola selecionada, **Q** e **E** para girar, **Delete** para remover e
+para mover o objeto selecionado, **Q** e **E** para girar, **Delete** para remover e
 **Esc** para fechar o painel.
 
 **Ideias de atividades**: medir com o sensor e a régua como o campo diminui quando
@@ -54,7 +72,10 @@ nos afastamos do ímã; aproximar dois ímãs pelos polos iguais e pelos polos
 diferentes e comparar as linhas de campo; ligar o campo da Terra e encontrar a
 distância a partir da qual a bússola avulsa deixa de "obedecer" ao ímã e passa a
 apontar para o norte; desligar o campo da Terra e ver o que acontece com a bússola
-longe dos ímãs.
+longe dos ímãs; com o fio, medir o campo a 2 cm e a 4 cm e verificar que, ao dobrar
+a distância, o campo cai pela metade; dobrar a corrente e ver o campo dobrar;
+inverter a corrente e ver as bússolas girarem; colocar o sensor dentro do
+solenoide e comparar com a conta μ₀·n·I; comparar o solenoide com um ímã em barra.
 
 O campo magnético da Terra, na superfície, fica entre cerca de 25 µT e 65 µT,
 dependendo do lugar. O valor para Mossoró pode ser consultado em calculadoras do
@@ -141,8 +162,33 @@ B = (μ₀ / 4π) · q · **r̂** / r²
 
 O momento equivalente é m = q × (distância entre as pontas).
 
-**Superposição**: o campo total é a soma vetorial dos campos de todos os ímãs
-mais o campo da Terra (um campo uniforme, apontando para o norte).
+**Correntes elétricas**: o campo de um fio com corrente vem da **lei de
+Biot–Savart**: cada pedacinho *d**l*** do fio, com corrente *I*, contribui com
+
+d**B** = (μ₀ / 4π) · I · d**l** × **r̂** / r²
+
+e o campo total é a soma (integral) de todas essas contribuições. O sentido segue
+a **regra da mão direita**: com o polegar no sentido da corrente, os outros dedos
+mostram para onde o campo gira. Para os formatos do simulador, a soma tem resultado
+exato:
+
+- **Fio reto e longo**: B = μ₀ · I / (2π r), em círculos em volta do fio
+  (r = distância ao fio).
+- **Espira circular** (raio R = 3 cm, N voltas): em qualquer ponto, o programa usa a
+  fórmula exata da integral de Biot–Savart ao longo do círculo (com as chamadas
+  integrais elípticas). No centro ela dá B = μ₀ · N · I / (2R).
+- **Solenoide** (comprimento L = 10 cm, raio 2 cm, N voltas): é a soma de N
+  espiras, uma para cada volta. Num solenoide longo, o campo dentro é
+  B = μ₀ · n · I, com n = N / L (voltas por metro). Como o solenoide do
+  simulador não é tão longo, no centro o valor é um pouco menor:
+  B = μ₀ · n · I · L / √(L² + 4R²).
+
+Para as linhas de campo ficarem leves no celular, longe de um solenoide as voltas
+são somadas em 12 grupos (diferença menor que 1%). O sensor e as bússolas usam
+sempre a soma completa.
+
+**Superposição**: o campo total é a soma vetorial dos campos de todos os ímãs e
+correntes mais o campo da Terra (um campo uniforme, apontando para o norte).
 
 **Agulha da bússola avulsa**: o campo exerce na agulha um torque que a puxa para a
 direção do campo, e o atrito a freia. A equação do movimento é
@@ -154,11 +200,14 @@ quadrada do campo: perto dos ímãs a agulha oscila mais rápido. Quem configuro
 sistema para "reduzir movimento" vê a agulha já alinhada, sem oscilar.
 
 **Linhas de campo**: são calculadas passo a passo, seguindo a direção do campo
-total (método numérico do ponto médio).
+total (método numérico do ponto médio). Onde a linha faz uma curva fechada (perto
+de um fio), o passo fica menor.
 
 Tamanhos: o ímã em barra tem 8 cm, a ferradura 7,8 cm, o disco 3 cm de diâmetro,
 e a tela mostra uma região de cerca de 30 cm. Como em todo modelo simplificado,
-os valores muito perto dos ímãs são aproximados.
+os valores muito perto dos ímãs são aproximados. Nas correntes, a conta é exata
+para o modelo (fio longo, espiras circulares); o solenoide é tratado como N espiras
+separadas, e não como uma hélice.
 
 ### Testes automáticos
 
@@ -176,6 +225,15 @@ outras coisas:
 - as linhas de campo calculadas numericamente seguem a curva exata do dipolo,
   r = C·sen²θ, e saem do polo Norte para chegar ao polo Sul (`linhas.test.js`);
 - as marcas da régua correspondem à escala da tela (`regua.test.js`);
+- as **correntes** (`correntes.test.js`): o campo do fio é igual a μ₀·I/(2π r) a
+  várias distâncias, gira pela regra da mão direita e inverte quando a corrente
+  inverte; no centro da espira, B = μ₀·N·I/(2R); dentro de um solenoide longo
+  (1 m, 1000 voltas), B = μ₀·n·I; as fórmulas do fio e da espira conferem com a
+  soma numérica direta da lei de Biot–Savart, pedacinho por pedacinho; de longe, a
+  espira se comporta como um ímã (dipolo de momento N·I·πR²); o solenoide tem polo
+  Norte do lado para onde o campo aponta, como um ímã em barra;
+- as linhas de campo do fio são círculos fechados em volta dele, e as do solenoide
+  e da espira passam por dentro deles (`linhas.test.js`);
 - a agulha da bússola avulsa se alinha ao campo, oscila com amplitude cada vez
   menor, oscila mais rápido em campo mais forte, gira pelo caminho mais curto e o
   aviso "sem o campo da Terra" aparece só quando deve (`agulha.test.js`).
@@ -198,7 +256,10 @@ src/estilo.css                     aparência
 src/paginas/inicio.js              página inicial com os módulos
 src/modulos/campo-magnetico/       módulo Campo Magnético
   fisica.js                        cálculo do campo (dipolo, polo, Terra, soma)
+  biot-savart.js                   campo das correntes (lei de Biot–Savart)
   imas.js                          tipos de ímã: barra, ferradura e disco
+  correntes.js                     fontes de corrente: fio, espira e solenoide
+  fontes.js                        junta ímãs e correntes
   linhas.js                        cálculo das linhas de campo
   regua.js                         marcas da régua em centímetros
   agulha.js                        movimento da agulha da bússola avulsa

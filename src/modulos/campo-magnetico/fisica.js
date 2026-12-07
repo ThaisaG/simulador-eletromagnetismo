@@ -8,7 +8,9 @@
  *   B(r) = (μ0 / 4π) · [ 3 (m · r̂) r̂ − m ] / r³
  *
  * Como o simulador é 2D, trabalhamos no plano que contém o vetor m.
+ * O campo das correntes (fio, espira, solenoide) está em biot-savart.js.
  */
+import { somarEspira, somarFio, somarSolenoide } from './biot-savart.js';
 
 /** Permeabilidade magnética do vácuo, em T·m/A. */
 export const MU0 = 4 * Math.PI * 1e-7;
@@ -94,11 +96,14 @@ export function campoTerra(microtesla, anguloNorte = -Math.PI / 2) {
 
 /**
  * Princípio da superposição: o campo total é a soma vetorial dos campos
- * de todos os dipolos, de todos os polos e de um campo uniforme
- * (o da Terra, se ligado).
+ * de todos os dipolos, de todos os polos, de todos os fios e espiras com
+ * corrente e de um campo uniforme (o da Terra, se ligado).
  *
  * @param {{dipolos: Array<{x:number,y:number,mx:number,my:number}>,
  *          polos?: Array<{x:number,y:number,q:number}>,
+ *          fios?: Array<{x:number,y:number,i:number,raio:number}>,
+ *          espiras?: Array<{x:number,y:number,ux:number,uy:number,a:number,i:number}>,
+ *          solenoides?: Array<object>,
  *          uniforme?: {bx:number, by:number}}} fontes
  * @param {number} x posição em metros
  * @param {number} y posição em metros
@@ -113,6 +118,12 @@ export function campoTotal(fontes, x, y) {
   for (let i = 0; i < ds.length; i++) somarDipolo(ds[i], x, y, saida);
   const ps = fontes.polos;
   if (ps) for (let i = 0; i < ps.length; i++) somarPolo(ps[i], x, y, saida);
+  const fs = fontes.fios;
+  if (fs) for (let i = 0; i < fs.length; i++) somarFio(fs[i], x, y, saida);
+  const es = fontes.espiras;
+  if (es) for (let i = 0; i < es.length; i++) somarEspira(es[i], x, y, saida);
+  const ss = fontes.solenoides;
+  if (ss) for (let i = 0; i < ss.length; i++) somarSolenoide(ss[i], x, y, saida);
   return saida;
 }
 

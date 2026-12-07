@@ -7,10 +7,12 @@
  *
  * As linhas partem de pequenos círculos em volta dos ímãs (ou dos polos),
  * nos pontos por onde o campo passa, e são seguidas nos dois sentidos.
- * Com o campo da Terra ligado, também partem das bordas da tela.
+ * Nas correntes, partem de um segmento: o miolo da espira ou do solenoide,
+ * ou um raio que sai do fio. Com o campo da Terra ligado, também partem
+ * das bordas da tela.
  */
 import { campoTotal } from './fisica.js';
-import { circulosDeLinhas, contemPonto, raioEnvolvente } from './imas.js';
+import { dentroDaFonte, partidaDasLinhas, raioDaFonte } from './fontes.js';
 
 /**
  * Segue uma linha de campo a partir de (x0, y0).
@@ -35,6 +37,7 @@ export function tracarLinha(campo, x0, y0, sentido, opcoes) {
   let y = y0;
   let dxAnt = 0;
   let dyAnt = 0;
+  let giro = 0; // quanto a direção da linha já girou (rad)
 
   const direcao = (px, py) => {
     const b = campo(px, py);
@@ -46,34 +49,44 @@ export function tracarLinha(campo, x0, y0, sentido, opcoes) {
   for (let i = 0; i < maxPassos; i++) {
     const d1 = direcao(x, y);
     if (!d1) return { pontos, fim: 'nulo' };
-    const d2 = direcao(x + 0.5 * passo * d1.x, y + 0.5 * passo * d1.y);
-    if (!d2) return { pontos, fim: 'nulo' };
+    // onde a linha faz uma curva fechada (perto de um fio), o passo diminui
+    let h = passo;
+    let d2;
+    for (;;) {
+      d2 = direcao(x + 0.5 * h * d1.x, y + 0.5 * h * d1.y);
+      if (!d2) return { pontos, fim: 'nulo' };
+      if (d1.x * d2.x + d1.y * d2.y > 0.995 || h < passo / 8) break;
+      h /= 2;
+    }
     // inversão brusca de sentido: estamos sobre um ponto de campo nulo
     if (i > 0 && d2.x * dxAnt + d2.y * dyAnt < -0.5) return { pontos, fim: 'nulo' };
+    if (i > 0) giro += Math.atan2(dxAnt * d2.y - dyAnt * d2.x, dxAnt * d2.x + dyAnt * d2.y);
     dxAnt = d2.x;
     dyAnt = d2.y;
-    x += passo * d2.x;
-    y += passo * d2.y;
+    x += h * d2.x;
+    y += h * d2.y;
     pontos.push({ x, y });
     if (x < limites.x0 || x > limites.x1 || y < limites.y0 || y > limites.y1) {
       return { pontos, fim: 'fora' };
     }
     if (parar && parar(x, y)) return { pontos, fim: 'ima' };
-    if (i > 20 && Math.hypot(x - x0, y - y0) < passo * 0.7) {
+    // voltou ao começo, ou já deu mais de uma volta inteira (em volta de
+    // um fio): a linha se fecha
+    if ((i > 20 && Math.hypot(x - x0, y - y0) < passo * 0.7) || Math.abs(giro) > 2.2 * Math.PI) {
       return { pontos, fim: 'fechada' };
     }
   }
   return { pontos, fim: 'passos' };
 }
 
-/** Função que diz se um ponto está dentro de algum dos ímãs. */
+/** Função que diz se um ponto está dentro de algum ímã ou fio. */
 export function criarDetectorDeImas(imas) {
-  const lista = imas.map((ima) => ({ ima, r2: raioEnvolvente(ima) ** 2 }));
+  const lista = imas.map((ima) => ({ ima, r2: (raioDaFonte(ima) + 1e-3) ** 2 }));
   return (x, y) => {
     for (const { ima, r2 } of lista) {
       const dx = x - ima.x;
       const dy = y - ima.y;
-      if (dx * dx + dy * dy <= r2 && contemPonto(ima, x, y)) return true;
+      if (dx * dx + dy * dy <= r2 && dentroDaFonte(ima, x, y)) return true;
     }
     return false;
   };
@@ -105,7 +118,7 @@ export function linhasPorIma(momento) {
 /**
  * Calcula todas as linhas de campo.
  *
- * @param {Array} imas
+ * @param {Array} imas ímãs e fontes de corrente
  * @param {object} fontes resultado de montarFontes()
  * @param {{x0:number,y0:number,x1:number,y1:number}} vista área visível (m)
  * @param {number} escala pixels por metro (define o tamanho do passo)
@@ -129,8 +142,12 @@ export function calcularLinhas(imas, fontes, vista, escala) {
   const linhas = [];
 
   for (const ima of imas) {
-    const n = linhasPorIma(ima.momento);
-    for (const c of circulosDeLinhas(ima)) linhasPeloCirculo(c, n, campo, opcoes, linhas);
+    const { circulos, segmentos } = partidaDasLinhas(ima, vista, escala);
+    if (circulos.length) {
+      const n = linhasPorIma(ima.momento);
+      for (const c of circulos) linhasPeloCirculo(c, n, campo, opcoes, linhas);
+    }
+    for (const s of segmentos) linhasPeloSegmento(s, campo, opcoes, linhas);
   }
 
   // Campo uniforme (Terra): linhas que entram pelas bordas da tela
@@ -181,11 +198,7 @@ function linhasPeloCirculo(circulo, n, campo, opcoes, linhas) {
     const b = campo(a.x, a.y);
     return b.bx * a.nx + b.by * a.ny;
   });
-  const linhaCompleta = (p) => {
-    const atras = tracarLinha(campo, p.x, p.y, -1, opcoes);
-    const frente = tracarLinha(campo, p.x, p.y, 1, opcoes);
-    return { pontos: atras.pontos.reverse().concat(frente.pontos.slice(1)), inicio: atras.fim };
-  };
+  const linhaCompleta = (p) => linhaNosDoisSentidos(campo, p, opcoes);
   if (circulo.saindo) {
     for (const p of distribuirSementes(amostras, fluxos.map((f) => Math.max(0, f)), n)) {
       linhas.push(linhaCompleta(p).pontos);
@@ -196,6 +209,53 @@ function linhasPeloCirculo(circulo, n, campo, opcoes, linhas) {
       const l = linhaCompleta(p);
       if (l.inicio === 'fora') linhas.push(l.pontos);
     }
+  }
+}
+
+/**
+ * Segue a linha que passa por p nos dois sentidos e junta as duas partes
+ * (no sentido de B). Se ela se fecha (como em volta de um fio), basta
+ * segui-la uma vez.
+ */
+function linhaNosDoisSentidos(campo, p, opcoes) {
+  const frente = tracarLinha(campo, p.x, p.y, 1, opcoes);
+  if (frente.fim === 'fechada') {
+    frente.pontos.push(frente.pontos[0]);
+    return { pontos: frente.pontos, inicio: 'fechada' };
+  }
+  const atras = tracarLinha(campo, p.x, p.y, -1, opcoes);
+  return { pontos: atras.pontos.reverse().concat(frente.pontos.slice(1)), inicio: atras.fim };
+}
+
+/**
+ * Linhas que atravessam um segmento (o miolo de uma espira ou de um
+ * solenoide, ou um raio que sai de um fio). Os pontos de partida ficam
+ * mais juntos onde passa mais campo pelo segmento (fluxo maior).
+ *
+ * @param {{a:{x:number,y:number}, b:{x:number,y:number}, n:number}} segmento
+ */
+function linhasPeloSegmento(segmento, campo, opcoes, linhas) {
+  const { a, b, n } = segmento;
+  const K = 200;
+  const comp = Math.hypot(b.x - a.x, b.y - a.y);
+  if (!(comp > 0)) return;
+  const nx = -(b.y - a.y) / comp; // normal ao segmento
+  const ny = (b.x - a.x) / comp;
+  const amostras = [];
+  const pesos = [];
+  for (let k = 0; k < K; k++) {
+    const t = (k + 0.5) / K;
+    const p = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+    amostras.push(p);
+    if (opcoes.parar(p.x, p.y)) {
+      pesos.push(0);
+    } else {
+      const bp = campo(p.x, p.y);
+      pesos.push(Math.abs(bp.bx * nx + bp.by * ny));
+    }
+  }
+  for (const p of distribuirSementes(amostras, pesos, n)) {
+    linhas.push(linhaNosDoisSentidos(campo, p, opcoes).pontos);
   }
 }
 

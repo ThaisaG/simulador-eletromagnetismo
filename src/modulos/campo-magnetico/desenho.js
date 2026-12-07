@@ -451,3 +451,148 @@ export function desenharAvisoBussola(ctx, p, raio, largura, altura, linhas) {
   linhas.forEach((l, i) => ctx.fillText(l, x + 8, y + 6 + i * 16));
   ctx.restore();
 }
+
+const COBRE = '#b5651d';
+
+/**
+ * Símbolo da corrente atravessando a tela, sempre "em pé" (não gira):
+ * ⊙ = saindo da tela (ponta da flecha); ⊗ = entrando (cauda da flecha).
+ */
+export function desenharSimboloCorrente(ctx, p, raio, saindo) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, raio, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff7ec';
+  ctx.fill();
+  ctx.lineWidth = Math.max(1.5, raio * 0.22);
+  ctx.strokeStyle = COBRE;
+  ctx.stroke();
+  ctx.fillStyle = CORES.texto;
+  ctx.strokeStyle = CORES.texto;
+  if (saindo) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, Math.max(1.5, raio * 0.28), 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const d = raio * 0.5;
+    ctx.lineWidth = Math.max(1.3, raio * 0.18);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(p.x - d, p.y - d);
+    ctx.lineTo(p.x + d, p.y + d);
+    ctx.moveTo(p.x + d, p.y - d);
+    ctx.lineTo(p.x - d, p.y + d);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Desenha uma fonte de corrente (fio, espira ou solenoide).
+ * @param {object} obj
+ * @param {{x:number,y:number}} centro posição em pixels
+ * @param {number} escala pixels por metro
+ * @param {boolean} selecionado
+ * @param {{FIO:object, ESPIRA:object, SOLENOIDE:object}} medidas dimensões (m)
+ */
+export function desenharCorrente(ctx, obj, centro, escala, selecionado, medidas) {
+  const { FIO, ESPIRA, SOLENOIDE } = medidas;
+  const c = Math.cos(obj.angulo);
+  const s = Math.sin(obj.angulo);
+  const local = (xl, yl) => ({ x: centro.x + (xl * c - yl * s) * escala, y: centro.y + (xl * s + yl * c) * escala });
+  const saindo = obj.sentido > 0;
+  ctx.save();
+
+  if (obj.tipo === 'fio') {
+    const r = Math.max(10, FIO.raio * escala);
+    if (selecionado) contornoSelecao(ctx, () => ctx.arc(centro.x, centro.y, r + 6, 0, Math.PI * 2));
+    ctx.shadowColor = 'rgba(0,0,0,0.25)';
+    ctx.shadowBlur = 5;
+    ctx.shadowOffsetY = 2;
+    desenharSimboloCorrente(ctx, centro, r, saindo);
+    ctx.restore();
+    return;
+  }
+
+  ctx.translate(centro.x, centro.y);
+  ctx.rotate(obj.angulo);
+  if (obj.tipo === 'espira') {
+    const a = ESPIRA.raio * escala;
+    const rf = Math.max(8, ESPIRA.raioFio * escala);
+    if (selecionado) {
+      contornoSelecao(ctx, () => {
+        if (ctx.roundRect) ctx.roundRect(-rf - 6, -a - rf - 6, 2 * rf + 12, 2 * a + 2 * rf + 12, rf + 6);
+        else ctx.rect(-rf - 6, -a - rf - 6, 2 * rf + 12, 2 * a + 2 * rf + 12);
+      });
+    }
+    // a espira vista de lado, um pouco em perspectiva
+    ctx.beginPath();
+    ctx.ellipse(0, 0, Math.max(5, a * 0.22), a, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(181, 101, 29, 0.55)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+    // lado de cima (y local < 0): corrente saindo quando o campo aponta para +eixo
+    desenharSimboloCorrente(ctx, local(0, -ESPIRA.raio), rf, saindo);
+    desenharSimboloCorrente(ctx, local(0, ESPIRA.raio), rf, !saindo);
+    return;
+  }
+
+  // solenoide
+  const L = SOLENOIDE.comprimento * escala;
+  const a = SOLENOIDE.raio * escala;
+  const e = SOLENOIDE.espessura * escala;
+  if (selecionado) {
+    contornoSelecao(ctx, () => ctx.rect(-L / 2 - 8, -a - e / 2 - 8, L + 16, 2 * a + e + 16));
+  }
+  ctx.fillStyle = 'rgba(181, 101, 29, 0.06)';
+  ctx.fillRect(-L / 2, -a, L, 2 * a);
+  // quantas voltas cabem no desenho (no celular, nem todas)
+  const cabem = Math.max(2, Math.floor(L / 9));
+  const desenhadas = Math.min(obj.voltas, cabem);
+  const passo = L / desenhadas;
+  const rf = Math.max(3, Math.min(6, passo * 0.42, e * 0.9));
+  // frente de cada volta: um traço inclinado ligando cima e baixo
+  ctx.strokeStyle = 'rgba(181, 101, 29, 0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let k = 0; k < desenhadas; k++) {
+    const x = -L / 2 + (k + 0.5) * passo;
+    ctx.moveTo(x, -a);
+    ctx.lineTo(x + passo * 0.5, a);
+  }
+  ctx.stroke();
+  // letras N e S nas pontas, por dentro: o solenoide é como um ímã em barra
+  const tam = Math.max(11, Math.min(16, Math.round(a * 0.6)));
+  ctx.font = `bold ${tam}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const [x, nome] of [[L / 2 - tam * 0.8, saindo ? 'N' : 'S'], [-L / 2 + tam * 0.8, saindo ? 'S' : 'N']]) {
+    ctx.beginPath();
+    ctx.arc(x, 0, tam * 0.7, 0, Math.PI * 2);
+    ctx.fillStyle = nome === 'N' ? CORES.norte : CORES.sul;
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    letra(ctx, nome, x, 0, obj.angulo);
+  }
+  ctx.restore();
+  for (let k = 0; k < desenhadas; k++) {
+    const xl = (-L / 2 + (k + 0.5) * passo) / escala;
+    desenharSimboloCorrente(ctx, local(xl, -SOLENOIDE.raio), rf, saindo);
+    desenharSimboloCorrente(ctx, local(xl + (passo * 0.5) / escala, SOLENOIDE.raio), rf, !saindo);
+  }
+}
+
+/** Contorno tracejado de seleção; `caminho` desenha a forma. */
+function contornoSelecao(ctx, caminho) {
+  ctx.save();
+  ctx.beginPath();
+  caminho();
+  ctx.fillStyle = 'rgba(179, 84, 30, 0.12)';
+  ctx.fill();
+  ctx.strokeStyle = CORES.selecao;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  ctx.stroke();
+  ctx.restore();
+}

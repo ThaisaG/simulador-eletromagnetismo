@@ -7,6 +7,11 @@ import {
   linhasPorIma,
   tracarLinha,
 } from '../src/modulos/campo-magnetico/linhas.js';
+import {
+  criarFonte,
+  dentroDaFonte,
+  montarFontes as montar,
+} from '../src/modulos/campo-magnetico/fontes.js';
 
 const limites = { x0: -1, x1: 1, y0: -1, y1: 1 };
 
@@ -135,5 +140,62 @@ describe('Distribuição dos pontos de partida', () => {
 
   it('peso zero não gera pontos', () => {
     expect(distribuirSementes([1, 2], [0, 0], 3)).toEqual([]);
+  });
+});
+
+describe('Linhas de campo das correntes', () => {
+  const vista = { x0: -0.2, x1: 0.2, y0: -0.15, y1: 0.15 };
+  const escala = 2000;
+
+  it('em volta de um fio, as linhas são círculos fechados centrados no fio', () => {
+    const fio = criarFonte('fio', 0.01, -0.02);
+    const linhas = calcularLinhas([fio], montar([fio]), vista, escala);
+    expect(linhas.length).toBeGreaterThanOrEqual(5);
+    const raios = [];
+    for (const l of linhas) {
+      const r0 = Math.hypot(l[0].x - fio.x, l[0].y - fio.y);
+      raios.push(r0);
+      // a linha não sai da tela: dá a volta e fecha
+      const ultimo = l[l.length - 1];
+      if (r0 < 0.1) expect(Math.hypot(ultimo.x - l[0].x, ultimo.y - l[0].y)).toBeLessThan(0.003);
+      for (const p of l) {
+        if (r0 < 0.1) expect(Math.abs(Math.hypot(p.x - fio.x, p.y - fio.y) - r0) / r0).toBeLessThan(0.01);
+      }
+    }
+    // mais juntas perto do fio, onde o campo é mais forte
+    raios.sort((a, b) => a - b);
+    expect(raios[1] - raios[0]).toBeLessThan(raios[raios.length - 1] - raios[raios.length - 2]);
+  });
+
+  it('corrente saindo da tela: as linhas giram no sentido anti-horário', () => {
+    const fio = criarFonte('fio');
+    const [l] = calcularLinhas([fio], montar([fio]), vista, escala);
+    // produto vetorial r × dl: negativo = anti-horário na tela (y para baixo)
+    const p = l[0];
+    const q = l[1];
+    expect(p.x * (q.y - p.y) - p.y * (q.x - p.x)).toBeLessThan(0);
+  });
+
+  it('as linhas atravessam o miolo do solenoide no sentido do eixo', () => {
+    const sol = criarFonte('solenoide', 0, 0, 0);
+    const linhas = calcularLinhas([sol], montar([sol]), vista, escala);
+    expect(linhas.length).toBeGreaterThanOrEqual(4);
+    for (const l of linhas) {
+      // cada linha passa por dentro, indo da esquerda (S) para a direita (N)
+      const dentro = l.filter((p) => Math.abs(p.x) < 0.03 && Math.abs(p.y) < 0.012);
+      expect(dentro.length).toBeGreaterThan(5);
+      expect(dentro[dentro.length - 1].x).toBeGreaterThan(dentro[0].x);
+    }
+  });
+
+  it('as linhas da espira passam por dentro dela e não entram no fio', () => {
+    const esp = criarFonte('espira', 0, 0, 0);
+    const linhas = calcularLinhas([esp], montar([esp]), vista, escala);
+    expect(linhas.length).toBeGreaterThanOrEqual(4);
+    for (const l of linhas) {
+      expect(l.some((p) => Math.abs(p.x) < 0.002 && Math.abs(p.y) < 0.025)).toBe(true);
+      // só o último ponto pode estar no fio (onde a linha parou)
+      expect(l.slice(1, -1).some((p) => dentroDaFonte(esp, p.x, p.y))).toBe(false);
+    }
   });
 });
