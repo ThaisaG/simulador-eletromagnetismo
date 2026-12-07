@@ -1,17 +1,19 @@
 /**
- * Painel do gráfico do magnetômetro (celular virtual), como no phyphox:
- *  - aba "B × tempo": Bx, By e |B| do celular escolhido, gravados enquanto
+ * Painel do gráfico do gaussímetro:
+ *  - aba "B × tempo": Bx, By e |B| do gaussímetro escolhido, gravados enquanto
  *    o painel está aberto (10 medidas por segundo);
  *  - aba "B × distância": |B| ao longo da linha de medida, com a curva
  *    teórica sobreposta e a opção de escala log × log;
  *  - dados importados de um CSV (phyphox) aparecem no mesmo gráfico.
+ * Os valores ficam guardados em µT e são mostrados na unidade escolhida no
+ * mostrador do gaussímetro (µT, mT ou G).
  */
 import { desenharGrafico } from './grafico.js';
-import { csvDistancia, csvTempo, inclinacaoLogLog } from './medidas.js';
+import { UNIDADES, csvDistancia, csvTempo, inclinacaoLogLog } from './medidas.js';
 
 /** Intervalo entre duas medidas na aba B × tempo (ms). */
 const INTERVALO_MS = 100;
-/** Quantas medidas guardar por celular (5 minutos). */
+/** Quantas medidas guardar por gaussímetro (5 minutos). */
 const MAX_AMOSTRAS = 3000;
 
 const COR = {
@@ -30,8 +32,8 @@ const formatoInclinacao = new Intl.NumberFormat('pt-BR', {
 /**
  * @param {HTMLElement} painel elemento .painel-grafico
  * @param {object} op
- * @param {() => Array<{id:number, leitura:{bx:number,by:number,b:number}|null}>} op.lerCelulares
- * @param {() => {id:number, nome:string}|null} op.celularDoGrafico
+ * @param {() => Array<{id:number, leitura:{bx:number,by:number,b:number}|null}>} op.lerGaussimetros
+ * @param {() => {id:number, nome:string, unidade:string}|null} op.gaussimetroDoGrafico
  * @param {() => Array<{d:number,b:number|null,bTeorico:number|null}>|null} op.medirLinha
  * @param {() => void} op.aoMudar chamado quando o painel abre ou fecha
  */
@@ -52,7 +54,7 @@ export function criarPainelGrafico(painel, op) {
   let relogio = null; // setInterval da gravação
   let t0 = 0; // instante (ms) que corresponde a t = 0
   let ultimoT = 0; // último tempo gravado (s)
-  /** Séries B × tempo de cada celular: id → [{ t, bx, by, b }] */
+  /** Séries B × tempo de cada gaussímetro: id → [{ t, bx, by, b }] (µT) */
   const series = new Map();
   let importado = null; // dados lidos de um CSV
   let medidaLinha = null; // cache da medida B × distância
@@ -78,7 +80,7 @@ export function criarPainelGrafico(painel, op) {
   function gravarAmostra() {
     const t = (performance.now() - t0) / 1000;
     ultimoT = t;
-    for (const { id, leitura } of op.lerCelulares()) {
+    for (const { id, leitura } of op.lerGaussimetros()) {
       if (!series.has(id)) series.set(id, []);
       const s = series.get(id);
       s.push(leitura ? { t, ...leitura } : { t, bx: null, by: null, b: null });
@@ -88,36 +90,46 @@ export function criarPainelGrafico(painel, op) {
   }
 
   // ---- Desenho ----
+  /** Unidade do gráfico: a do mostrador do gaussímetro escolhido. */
+  const unidade = () => op.gaussimetroDoGrafico()?.unidade ?? 'uT';
+  /** Converte µT para a unidade do gráfico (null continua null). */
+  const conversor = (u) => {
+    const f = UNIDADES[u].fator;
+    return (v) => (v === null || v === undefined ? null : v * f);
+  };
+
   function seriesTempo() {
-    const cel = op.celularDoGrafico();
-    const dados = cel ? series.get(cel.id) ?? [] : [];
+    const gau = op.gaussimetroDoGrafico();
+    const dados = gau ? series.get(gau.id) ?? [] : [];
+    const c = conversor(unidade());
     const lista = [
-      { nome: 'Bx', cor: COR.bx, pontos: dados.map((a) => ({ x: a.t, y: a.bx })) },
-      { nome: 'By', cor: COR.by, pontos: dados.map((a) => ({ x: a.t, y: a.by })) },
-      { nome: '|B|', cor: COR.b, pontos: dados.map((a) => ({ x: a.t, y: a.b })) },
+      { nome: 'Bx', cor: COR.bx, pontos: dados.map((a) => ({ x: a.t, y: c(a.bx) })) },
+      { nome: 'By', cor: COR.by, pontos: dados.map((a) => ({ x: a.t, y: c(a.by) })) },
+      { nome: '|B|', cor: COR.b, pontos: dados.map((a) => ({ x: a.t, y: c(a.b) })) },
     ];
     if (importado?.tipo === 'tempo') {
       lista.push({
         nome: '|B| importado',
         cor: COR.importado,
         tracejado: true,
-        pontos: importado.x.map((x, i) => ({ x, y: importado.b[i] })),
+        pontos: importado.x.map((x, i) => ({ x, y: c(importado.b[i]) })),
       });
     }
-    return { lista, cel, dados };
+    return { lista, gau, dados };
   }
 
   function seriesDistancia() {
     medidaLinha ??= op.medirLinha();
+    const c = conversor(unidade());
     const lista = [];
     if (medidaLinha) {
       lista.push(
-        { nome: '|B| simulado', cor: COR.b, pontos: medidaLinha.map((p) => ({ x: p.d, y: p.b })) },
+        { nome: '|B| simulado', cor: COR.b, pontos: medidaLinha.map((p) => ({ x: p.d, y: c(p.b) })) },
         {
           nome: 'teoria (dipolo ideal)',
           cor: COR.teoria,
           tracejado: true,
-          pontos: medidaLinha.map((p) => ({ x: p.d, y: p.bTeorico })),
+          pontos: medidaLinha.map((p) => ({ x: p.d, y: c(p.bTeorico) })),
         },
       );
     }
@@ -126,7 +138,7 @@ export function criarPainelGrafico(painel, op) {
         nome: '|B| importado',
         cor: COR.importado,
         pontinhos: true,
-        pontos: importado.x.map((x, i) => ({ x, y: importado.b[i] })),
+        pontos: importado.x.map((x, i) => ({ x, y: c(importado.b[i]) })),
       });
     }
     return lista;
@@ -135,21 +147,22 @@ export function criarPainelGrafico(painel, op) {
   function desenhar() {
     if (painel.hidden || largura === 0) return;
     let textoNota = aviso;
+    const rotuloY = `B (${UNIDADES[unidade()].simbolo})`;
     if (aba === 'tempo') {
-      const { lista, cel, dados } = seriesTempo();
+      const { lista, gau, dados } = seriesTempo();
       desenharGrafico(ctx, {
         largura,
         altura,
         series: lista,
         rotuloX: 't (s)',
-        rotuloY: 'B (µT)',
+        rotuloY,
         zeroY: false,
-        vazio: cel
-          ? 'Gravando… mova o celular ou os ímãs.'
-          : 'Adicione um celular (menu Adicionar) para medir.',
+        vazio: gau
+          ? 'Gravando… mova a sonda ou os ímãs.'
+          : 'Adicione um gaussímetro (menu Adicionar) para medir.',
       });
-      if (!textoNota && cel) {
-        textoNota = `${cel.nome}: ${dados.length} medidas${gravando ? '' : ' (pausado)'}`;
+      if (!textoNota && gau) {
+        textoNota = `${gau.nome}: ${dados.length} medidas${gravando ? '' : ' (pausado)'}`;
       }
     } else {
       const lista = seriesDistancia();
@@ -158,7 +171,7 @@ export function criarPainelGrafico(painel, op) {
         altura,
         series: lista,
         rotuloX: 'distância a partir de A (cm)',
-        rotuloY: 'B (µT)',
+        rotuloY,
         log,
         vazio: 'Use Medir → "Medir ao longo de uma linha" e arraste na tela.',
       });
@@ -276,9 +289,9 @@ export function criarPainelGrafico(painel, op) {
       medidaLinha = null;
       if (!painel.hidden && aba === 'distancia') desenhar();
     },
-    /** Outro celular foi escolhido para o gráfico. */
+    /** Outro gaussímetro foi escolhido para o gráfico, ou a unidade mudou. */
     redesenhar: desenhar,
-    celularRemovido(id) {
+    gaussimetroRemovido(id) {
       series.delete(id);
       desenhar();
     },
@@ -302,18 +315,20 @@ export function criarPainelGrafico(painel, op) {
       aviso = texto;
       desenhar();
     },
-    /** CSV dos dados da aba aberta, ou null se não houver dados. */
+    /** CSV dos dados da aba aberta (na unidade do mostrador), ou null se
+     *  não houver dados. */
     exportar() {
+      const u = unidade();
       if (aba === 'distancia') {
         medidaLinha ??= op.medirLinha();
         if (!medidaLinha) return null;
-        return { nome: 'campo-magnetico-distancia.csv', texto: csvDistancia(medidaLinha) };
+        return { nome: 'campo-magnetico-distancia.csv', texto: csvDistancia(medidaLinha, u) };
       }
-      const cel = op.celularDoGrafico();
-      const dados = cel ? series.get(cel.id) : null;
+      const gau = op.gaussimetroDoGrafico();
+      const dados = gau ? series.get(gau.id) : null;
       if (!dados?.length) return null;
       const validos = dados.filter((a) => a.b !== null);
-      return { nome: 'campo-magnetico-tempo.csv', texto: csvTempo(validos) };
+      return { nome: 'campo-magnetico-tempo.csv', texto: csvTempo(validos, u) };
     },
     destruir() {
       if (relogio) clearInterval(relogio);

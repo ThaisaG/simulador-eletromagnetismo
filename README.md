@@ -18,7 +18,7 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
 
 - **Três menus**, na barra de baixo (cabem na tela do celular):
   - **Adicionar**: ímã em barra, ferradura, disco, fio, espira, solenoide,
-    bússola e celular;
+    bússola e gaussímetro;
   - **Visualizar**: grade de bússolas, linhas de campo, régua e campo da Terra
     (com a intensidade);
   - **Medir**: gráfico, medir ao longo de uma linha, incluir o campo da Terra nas
@@ -62,17 +62,24 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
 - **Aviso**: com o campo da Terra desligado e a bússola longe dos ímãs (campo
   menor que 10 µT), aparece um aviso: sem o campo da Terra, a agulha não teria
   para onde apontar.
-- **Celular virtual (magnetômetro)**: funciona como o magnetômetro do aplicativo
-  [phyphox](https://phyphox.org). Arraste o celular pela tela; o sensor fica na
-  bolinha laranja, no alto do aparelho. Ao lado aparecem **Bx**, **By** e **|B|**
-  em microtesla (µT), ou em militesla (mT) quando passa de 1000 µT
-  (1 mT = 1000 µT). Como no celular de verdade, x aponta para a **direita do
-  aparelho** e y para o **alto** dele: ao girar o celular (bolinha de girar, ↺ e ↻
-  ou Q e E), Bx e By mudam, mas |B| não. A setinha verde na tela do celular mostra
-  a direção do campo. Pode haver até 4 celulares (**Adicionar → Celular**).
+- **Gaussímetro**: um mostrador digital ligado por um fio a uma **sonda** (uma
+  haste fina com o **sensor Hall** na ponta). O campo é medido **na ponta da
+  sonda** (a bolinha laranja). Arraste a sonda para medir em outro lugar; o
+  mostrador fica parado e também pode ser arrastado. O mostrador mostra **Bx**,
+  **By** e **|B|**. Nos eixos da sonda, y aponta ao longo da haste, para a ponta,
+  e x é perpendicular a ela: ao girar a sonda (bolinha na frente da ponta, ↺ e ↻
+  ou Q e E), Bx e By mudam, mas |B| não. Pode haver até 4 gaussímetros
+  (**Adicionar → Gaussímetro**).
+- **Unidade**: os botões **µT**, **mT** e **G** (gauss), no mostrador (ou no painel
+  do gaussímetro selecionado), escolhem a unidade da leitura, dos gráficos e do CSV
+  exportado. 1 mT = 1000 µT, **1 G = 100 µT** e **1 T = 10 000 G**.
+- **Mais informações** (ⓘ, no mostrador ou no painel): abre uma janela que explica
+  o que é o gaussímetro, como funciona o sensor Hall, por que a posição da sonda
+  importa, as unidades e valores para comparar (campo da Terra, ímã de geladeira,
+  ímã de neodímio, ressonância magnética).
 - **Gráfico B × tempo** (**Medir → Gráfico**): enquanto o gráfico está aberto, o
-  celular selecionado (ou o primeiro) grava Bx, By e |B| 10 vezes por segundo.
-  Mova o celular ou os ímãs e veja as curvas mudarem. Os botões ⏸/▶ pausam e
+  gaussímetro selecionado (ou o primeiro) grava Bx, By e |B| 10 vezes por segundo.
+  Mova a sonda ou os ímãs e veja as curvas mudarem. Os botões ⏸/▶ pausam e
   continuam, e **Zerar** apaga a gravação.
 - **Medir ao longo de uma linha** (**Medir**): arraste na tela para traçar uma
   linha de A até B. O gráfico **B × distância** mostra |B| ao longo da linha, com a
@@ -85,17 +92,19 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   mostra a inclinação medida (perto do ímã ela não é −3, porque o ímã não é um
   dipolo ideal; para o fio, ela é −1).
 - **Incluir o campo da Terra nas medidas** (**Medir**): com o campo da Terra ligado,
-  escolha se o celular mede também o campo da Terra (como um celular de verdade)
-  ou só o dos ímãs e correntes.
+  escolha se o gaussímetro mede também o campo da Terra (como um aparelho de
+  verdade) ou só o dos ímãs e correntes.
 - **Exportar CSV**: salva as medidas do gráfico aberto (B × tempo ou B × distância)
   num arquivo `.csv` que abre no Excel, LibreOffice ou Planilhas Google (separado
-  por ponto e vírgula e com vírgula decimal). As colunas da medida no tempo são as
-  mesmas do phyphox: tempo, Bx, By, Bz e |B|.
-- **Importar CSV (phyphox)**: no phyphox, exporte os dados do magnetômetro em CSV
-  (vírgula ou ponto e vírgula, ponto ou vírgula decimal) e abra o arquivo aqui. Os
-  dados reais aparecem em laranja no mesmo gráfico que os simulados, para comparar.
-  Um CSV com distância (cm) e campo (µT), por exemplo de medidas feitas com uma
-  régua e o celular, vai para o gráfico B × distância.
+  por ponto e vírgula e com vírgula decimal), na unidade escolhida no mostrador.
+  As colunas da medida no tempo são as mesmas do phyphox: tempo, Bx, By, Bz e |B|.
+- **Importar CSV (phyphox)**: no aplicativo [phyphox](https://phyphox.org),
+  exporte os dados do magnetômetro do celular em CSV (vírgula ou ponto e vírgula,
+  ponto ou vírgula decimal) e abra o arquivo aqui. Os dados reais aparecem em
+  laranja no mesmo gráfico que os simulados, para comparar. Um CSV com distância
+  (cm) e campo, por exemplo de medidas feitas com uma régua e um gaussímetro ou
+  celular de verdade, vai para o gráfico B × distância. A unidade de cada coluna
+  (µT, mT, G ou T, entre parênteses no nome) é convertida automaticamente.
 - **Linhas de campo**: ligue ou desligue em **Visualizar**.
 - **Campo da Terra**: em **Visualizar**, liga ou desliga, com um controle para a
   intensidade (de 10 a 65 µT). Uma seta no canto da tela indica o **norte
@@ -111,14 +120,16 @@ para mover o objeto selecionado, **Q** e **E** para girar, **Delete** para remov
 **Ideias de atividades**: traçar uma linha a partir do centro do ímã e ver, na
 escala log, que o campo diminui com 1/r³ (inclinação −3), e que perto do ímã isso
 deixa de valer; medir no eixo e no "equador" do ímã e comparar (no eixo o campo é
-o dobro); repetir a medida com um celular de verdade e o phyphox, importar o CSV e
+o dobro); girar a sonda sem tirá-la do lugar e ver Bx e By mudarem; ler o mesmo
+campo em µT, mT e G e conferir as conversões; repetir a medida com um celular de
+verdade e o phyphox, importar o CSV e
 comparar com a simulação; aproximar dois ímãs pelos polos iguais e pelos polos
 diferentes e comparar as linhas de campo; ligar o campo da Terra e encontrar a
 distância a partir da qual a bússola avulsa deixa de "obedecer" ao ímã e passa a
 apontar para o norte; desligar o campo da Terra e ver o que acontece com a bússola
 longe dos ímãs; com o fio, medir o campo a 2 cm e a 4 cm e verificar que, ao dobrar
 a distância, o campo cai pela metade; dobrar a corrente e ver o campo dobrar;
-inverter a corrente e ver as bússolas girarem; colocar o celular dentro do
+inverter a corrente e ver as bússolas girarem; colocar a sonda dentro do
 solenoide e comparar com a conta μ₀·n·I; comparar o solenoide com um ímã em barra.
 
 O campo magnético da Terra, na superfície, fica entre cerca de 25 µT e 65 µT,
@@ -181,7 +192,7 @@ Você só precisa fazer a instalação uma vez.
 
 | Comando | O que faz |
 | --- | --- |
-| `npm test` | roda os testes automáticos (fórmula do dipolo, superposição, tipos de ímã, correntes, linhas de campo, régua, agulha da bússola e medidas do celular) |
+| `npm test` | roda os testes automáticos (fórmula do dipolo, superposição, tipos de ímã, correntes, linhas de campo, régua, agulha da bússola e medidas do gaussímetro) |
 | `npm run build` | gera a versão final do site na pasta `dist/` |
 | `npm run preview` | mostra no navegador a versão gerada por `npm run build` |
 
@@ -228,17 +239,17 @@ exato:
   B = μ₀ · n · I · L / √(L² + 4R²).
 
 Para as linhas de campo ficarem leves no celular, longe de um solenoide as voltas
-são somadas em 12 grupos (diferença menor que 1%). O celular e as bússolas usam
+são somadas em 12 grupos (diferença menor que 1%). O gaussímetro e as bússolas usam
 sempre a soma completa.
 
 **Superposição**: o campo total é a soma vetorial dos campos de todos os ímãs e
 correntes mais o campo da Terra (um campo uniforme, apontando para o norte).
 
-**Celular (magnetômetro)**: no referencial do celular, girado de um ângulo a,
+**Gaussímetro**: no referencial da sonda, girada de um ângulo a,
 
 Bx = bx · cos a + by · sen a  e  By = bx · sen a − by · cos a
 
-(bx e by são as componentes do campo na tela). A curva teórica do gráfico
+(bx e by são as componentes do campo na tela, no ponto da ponta da sonda). A curva teórica do gráfico
 B × distância é a de dipolos ideais: B = (μ₀ / 4π) · |3(m·r̂)r̂ − m| / r³, que
 vale μ₀m/(2π r³) no eixo e μ₀m/(4π r³) no equador. O momento m é o do ímã (para a
 ferradura, a soma dos polos) ou N·I·πR² (espira e solenoide). A inclinação na
@@ -293,9 +304,11 @@ outras coisas:
   distância, o campo cai para 1/8; na escala log × log a inclinação é −3 (em
   qualquer direção), perto do solenoide não é e longe dele volta a ser; para o fio
   a inclinação é −1; dentro do ímã não há ponto; com a Terra incluída, longe dos
-  ímãs a medida tende ao campo da Terra; ao girar o celular, Bx e By mudam mas |B|
-  não; e o CSV exportado e os CSVs do phyphox (inglês, português, vírgula, ponto e
-  vírgula, tabulação, sem cabeçalho) são lidos corretamente;
+  ímãs a medida tende ao campo da Terra; ao girar a sonda, Bx e By mudam mas |B|
+  não; as **unidades** do gaussímetro (1 G = 100 µT, 1 mT = 1000 µT,
+  1 T = 10 000 G) e a escrita dos valores; e o CSV exportado (em µT, mT ou G) e os
+  CSVs do phyphox (inglês, português, vírgula, ponto e vírgula, tabulação, sem
+  cabeçalho, colunas em gauss ou tesla) são lidos corretamente;
 - a agulha da bússola avulsa se alinha ao campo, oscila com amplitude cada vez
   menor, oscila mais rápido em campo mais forte, gira pelo caminho mais curto e o
   aviso "sem o campo da Terra" aparece só quando deve (`agulha.test.js`).
@@ -325,7 +338,8 @@ src/modulos/campo-magnetico/       módulo Campo Magnético
   linhas.js                        cálculo das linhas de campo
   regua.js                         marcas da régua em centímetros
   agulha.js                        movimento da agulha da bússola avulsa
-  medidas.js                       celular (magnetômetro), medida ao longo da linha e CSV
+  medidas.js                       gaussímetro (leitura e unidades), medida ao longo da linha e CSV
+  info-gaussimetro.js              texto da janela "Mais informações" do gaussímetro
   grafico.js                       desenho dos gráficos (escala linear e log)
   painel-grafico.js                painel dos gráficos B × tempo e B × distância
   desenho.js                       desenho na tela (Canvas 2D)
