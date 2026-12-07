@@ -1,0 +1,19 @@
+{
+  "name": "simulador-eletromagnetismo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Simulador web aberto para o ensino de Eletromagnetismo no Ensino Médio – Projeto FAPERN/PROFIS-UFERSA",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}
