@@ -24,8 +24,17 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   redonda que aparece na frente do ímã selecionado.
 - **Soma dos campos**: o campo mostrado é sempre a soma dos campos de todos os ímãs
   (e da Terra, se estiver ligada).
-- **Bússolas**: uma grade de bússolas mostra para onde o campo aponta em cada lugar
-  (a ponta vermelha é o Norte da agulha).
+- **Grade de bússolas**: mostra para onde o campo aponta em cada lugar (a ponta
+  vermelha é o Norte da agulha). Um botão mostra ou esconde a grade.
+- **Bússolas avulsas**: o botão **Adicionar → Bússola** cria uma bússola maior, que
+  pode ser arrastada pela tela (até 5; toque nela e use **Remover** para tirar).
+  A agulha se alinha ao campo total no ponto (ímãs + Terra, se ligada): longe dos
+  ímãs ela aponta para o norte e, perto deles, desvia. Como numa bússola de
+  verdade, a agulha tem **inércia**: passa um pouco da direção do campo, volta,
+  oscila e vai parando.
+- **Aviso**: com o campo da Terra desligado e a bússola longe dos ímãs (campo
+  menor que 10 µT), aparece um aviso: sem o campo da Terra, a agulha não teria
+  para onde apontar.
 - **Sensor**: arraste o círculo verde para medir a intensidade do campo, em
   microtesla (µT). A seta verde mostra a direção do campo naquele ponto.
 - **Linhas de campo**: botão para mostrar ou esconder.
@@ -37,13 +46,15 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   régua para mover e a bolinha da ponta para girar, e meça distâncias na tela.
 
 **Pelo teclado** (no computador): clique na área da simulação e use as **setas**
-para mover o ímã selecionado, **Q** e **E** para girar, **Delete** para remover e
+para mover o ímã ou a bússola selecionada, **Q** e **E** para girar, **Delete** para remover e
 **Esc** para fechar o painel.
 
 **Ideias de atividades**: medir com o sensor e a régua como o campo diminui quando
 nos afastamos do ímã; aproximar dois ímãs pelos polos iguais e pelos polos
 diferentes e comparar as linhas de campo; ligar o campo da Terra e encontrar a
-distância a partir da qual a bússola deixa de "obedecer" ao ímã.
+distância a partir da qual a bússola avulsa deixa de "obedecer" ao ímã e passa a
+apontar para o norte; desligar o campo da Terra e ver o que acontece com a bússola
+longe dos ímãs.
 
 O campo magnético da Terra, na superfície, fica entre cerca de 25 µT e 65 µT,
 dependendo do lugar. O valor para Mossoró pode ser consultado em calculadoras do
@@ -105,7 +116,7 @@ Você só precisa fazer a instalação uma vez.
 
 | Comando | O que faz |
 | --- | --- |
-| `npm test` | roda os testes automáticos (fórmula do dipolo, superposição, tipos de ímã, linhas de campo e régua) |
+| `npm test` | roda os testes automáticos (fórmula do dipolo, superposição, tipos de ímã, linhas de campo, régua e agulha da bússola) |
 | `npm run build` | gera a versão final do site na pasta `dist/` |
 | `npm run preview` | mostra no navegador a versão gerada por `npm run build` |
 
@@ -133,6 +144,15 @@ O momento equivalente é m = q × (distância entre as pontas).
 **Superposição**: o campo total é a soma vetorial dos campos de todos os ímãs
 mais o campo da Terra (um campo uniforme, apontando para o norte).
 
+**Agulha da bússola avulsa**: o campo exerce na agulha um torque que a puxa para a
+direção do campo, e o atrito a freia. A equação do movimento é
+
+θ'' = ω₀² · sen(φ − θ) − γ · θ'
+
+(θ = ângulo da agulha, φ = ângulo do campo). A frequência ω₀ cresce com a raiz
+quadrada do campo: perto dos ímãs a agulha oscila mais rápido. Quem configurou o
+sistema para "reduzir movimento" vê a agulha já alinhada, sem oscilar.
+
 **Linhas de campo**: são calculadas passo a passo, seguindo a direção do campo
 total (método numérico do ponto médio).
 
@@ -155,7 +175,10 @@ outras coisas:
   o campo vai do Norte para o Sul (`imas.test.js`);
 - as linhas de campo calculadas numericamente seguem a curva exata do dipolo,
   r = C·sen²θ, e saem do polo Norte para chegar ao polo Sul (`linhas.test.js`);
-- as marcas da régua correspondem à escala da tela (`regua.test.js`).
+- as marcas da régua correspondem à escala da tela (`regua.test.js`);
+- a agulha da bússola avulsa se alinha ao campo, oscila com amplitude cada vez
+  menor, oscila mais rápido em campo mais forte, gira pelo caminho mais curto e o
+  aviso "sem o campo da Terra" aparece só quando deve (`agulha.test.js`).
 
 ## Tecnologia
 
@@ -178,6 +201,7 @@ src/modulos/campo-magnetico/       módulo Campo Magnético
   imas.js                          tipos de ímã: barra, ferradura e disco
   linhas.js                        cálculo das linhas de campo
   regua.js                         marcas da régua em centímetros
+  agulha.js                        movimento da agulha da bússola avulsa
   desenho.js                       desenho na tela (Canvas 2D)
   simulacao.js                     botões, toques e arrastes
 tests/                             testes automáticos

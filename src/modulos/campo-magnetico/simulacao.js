@@ -16,12 +16,15 @@ import {
   raioEnvolvente,
 } from './imas.js';
 import { calcularLinhas } from './linhas.js';
+import { emRepouso, passoAgulha, precisaAvisoSemTerra } from './agulha.js';
 import { comprimentoRegua } from './regua.js';
 import {
   CORES,
   REGUA_PX,
   desenharAlca,
+  desenharAvisoBussola,
   desenharBussola,
+  desenharBussolaAvulsa,
   desenharEtiqueta,
   desenharIma,
   desenharLinhas,
@@ -36,6 +39,10 @@ const LARGURA_VISIVEL = 0.3;
 const ESPACO_BUSSOLAS = 46;
 /** Número máximo de ímãs (para não pesar em celulares simples). */
 export const MAX_IMAS = 6;
+/** Número máximo de bússolas avulsas. */
+export const MAX_BUSSOLAS = 5;
+/** Raio (px) da bússola avulsa, maior que as da grade. */
+const RAIO_BUSSOLA = 30;
 /** Campo abaixo deste valor (T) é considerado zero nas bússolas. */
 const CAMPO_DESPREZIVEL = 1e-10;
 /** Se o cálculo das linhas demorar mais que isto (ms), elas só são
@@ -52,6 +59,8 @@ export function formatarMicrotesla(uT) {
   return `${f.format(uT)} µT`;
 }
 
+const ICONE_BUSSOLA = '<span class="icone-bussola" aria-hidden="true"></span>';
+
 const ICONES = {
   barra: '<span class="icone-ima barra" aria-hidden="true"></span>',
   ferradura: '<span class="icone-ima ferradura" aria-hidden="true"></span>',
@@ -66,24 +75,24 @@ export function montarCampoMagnetico(raiz) {
         <h1 id="titulo-sim">Campo Magnético</h1>
       </header>
       <p class="dica">
-        Toque num <strong>ímã</strong> para ver os controles dele. Arraste os ímãs,
-        a <strong>bolinha</strong> na frente do ímã (para girar) e o
-        <strong>sensor</strong> verde (para medir o campo).
+        Toque num <strong>ímã</strong> ou numa <strong>bússola</strong> para ver os
+        controles e arraste para mover. A <strong>bolinha</strong> gira o ímã; o
+        <strong>sensor</strong> verde mede o campo.
       </p>
       <div class="area-canvas">
         <canvas tabindex="0"
-          aria-label="Área da simulação com ímãs, bússolas e um sensor de campo magnético. Com o teclado: setas movem o ímã selecionado, Q e E giram, Delete remove."></canvas>
+          aria-label="Área da simulação com ímãs, bússolas e um sensor de campo magnético. Com o teclado: setas movem o ímã ou a bússola selecionada, Q e E giram o ímã, Delete remove."></canvas>
         <div class="painel-ima" hidden role="group" aria-labelledby="nome-ima">
           <div class="painel-topo">
             <strong id="nome-ima">Ímã</strong>
             <div class="painel-botoes">
-              <button type="button" class="botao pequeno" data-acao="girar-esq" aria-label="Girar o ímã para a esquerda">↺</button>
-              <button type="button" class="botao pequeno" data-acao="girar-dir" aria-label="Girar o ímã para a direita">↻</button>
-              <button type="button" class="botao pequeno perigo" data-acao="remover" aria-label="Remover este ímã"><span class="longo">Remover</span><span class="curto" aria-hidden="true">🗑</span></button>
-              <button type="button" class="fechar" data-acao="desselecionar" aria-label="Fechar os controles do ímã">✕</button>
+              <button type="button" class="botao pequeno so-ima" data-acao="girar-esq" aria-label="Girar o ímã para a esquerda">↺</button>
+              <button type="button" class="botao pequeno so-ima" data-acao="girar-dir" aria-label="Girar o ímã para a direita">↻</button>
+              <button type="button" class="botao pequeno perigo" data-acao="remover" aria-label="Remover"><span class="longo">Remover</span><span class="curto" aria-hidden="true">🗑</span></button>
+              <button type="button" class="fechar" data-acao="desselecionar" aria-label="Fechar os controles">✕</button>
             </div>
           </div>
-          <label class="controle-deslizante">
+          <label class="controle-deslizante so-ima">
             <span>Força</span>
             <input type="range" min="0.2" max="3" step="0.1" value="1" data-acao="forca-ima">
             <output data-saida="forca-ima">1,0 A·m²</output>
@@ -91,7 +100,7 @@ export function montarCampoMagnetico(raiz) {
         </div>
       </div>
       <div class="controles">
-        <div class="grupo-adicionar" role="group" aria-label="Adicionar ímã">
+        <div class="grupo-adicionar" role="group" aria-label="Adicionar ímã ou bússola">
           <span class="rotulo-grupo">Adicionar:</span>
           ${Object.entries(TIPOS)
             .map(
@@ -99,12 +108,15 @@ export function montarCampoMagnetico(raiz) {
                 aria-label="Adicionar ${t.nomeCompleto.toLowerCase()}">${ICONES[tipo]}<span class="longo">${t.nome}</span></button>`,
             )
             .join('')}
+          <button type="button" class="botao secundario pequeno" data-acao="adicionar-bussola"
+            aria-label="Adicionar bússola">${ICONE_BUSSOLA}<span class="longo">Bússola</span></button>
         </div>
+        <button type="button" class="botao" data-acao="grade" aria-pressed="true"></button>
         <button type="button" class="botao" data-acao="linhas" aria-pressed="false"></button>
         <button type="button" class="botao" data-acao="terra" aria-pressed="false"></button>
         <button type="button" class="botao" data-acao="regua" aria-pressed="false"></button>
         <button type="button" class="botao secundario" data-acao="reiniciar">Reiniciar</button>
-        <label class="controle-deslizante controle-terra" hidden>
+        <label class="controle-deslizante controle-terra desligado">
           <span>Terra</span>
           <input type="range" min="10" max="65" step="1" value="25" data-acao="intensidade-terra">
           <output data-saida="terra">25 µT</output>
@@ -116,12 +128,14 @@ export function montarCampoMagnetico(raiz) {
 
   const $ = (sel) => raiz.querySelector(sel);
   const canvas = $('canvas');
-  const ctx = canvas.getContext('2d');
+  let ctx = canvas.getContext('2d'); // troca para a camada fixa ao desenhá-la
   const painelIma = $('.painel-ima');
   const nomeIma = $('#nome-ima');
   const entradaForca = $('[data-acao="forca-ima"]');
   const saidaForca = $('[data-saida="forca-ima"]');
   const botaoLinhas = $('[data-acao="linhas"]');
+  const botaoGrade = $('[data-acao="grade"]');
+  const botaoAdicionarBussola = $('[data-acao="adicionar-bussola"]');
   const botaoTerra = $('[data-acao="terra"]');
   const controleTerra = $('.controle-terra');
   const entradaTerra = $('[data-acao="intensidade-terra"]');
@@ -133,7 +147,9 @@ export function montarCampoMagnetico(raiz) {
   // ---- Estado (posições em metros, origem no centro do canvas) ----
   const estadoInicial = () => ({
     imas: [criarIma('barra', 0, 0, 0)],
-    selecionadoId: null,
+    bussolas: [], // bússolas avulsas: { id, x, y, angulo, velocidade }
+    selecao: null, // { tipo: 'ima' | 'bussola', id }
+    mostrarGrade: true,
     sensor: { x: 0.07, y: 0.05 },
     mostrarLinhas: false,
     terra: { ligado: false, microtesla: 25 },
@@ -149,6 +165,17 @@ export function montarCampoMagnetico(raiz) {
   let fontes = null; // dipolos + campo uniforme (cache)
   let linhas = null; // linhas de campo em metros (cache)
   let tempoLinhas = 0; // ms gastos no último cálculo das linhas
+  let animando = false; // há agulhas de bússola em movimento?
+  // Camada fixa: tudo o que não muda enquanto só as agulhas se mexem
+  // (fundo, linhas, grade, ímãs, régua). É redesenhada só quando algo muda.
+  const camadaFixa = document.createElement('canvas');
+  const ctxFixo = camadaFixa.getContext('2d');
+  let camadaValida = false;
+  let desmontado = false; // saiu da página: a animação para
+  let ultimoQuadro = 0;
+  let proximoIdBussola = 1;
+  // quem pede menos movimento no sistema vê a agulha já alinhada, sem oscilar
+  const reduzirMovimento = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   // ---- Conversões de coordenadas ----
   const paraTela = (x, y) => ({ x: largura / 2 + x * escala, y: altura / 2 + y * escala });
@@ -160,7 +187,14 @@ export function montarCampoMagnetico(raiz) {
     y1: altura / 2 / escala,
   });
 
-  const selecionado = () => estado.imas.find((i) => i.id === estado.selecionadoId) ?? null;
+  /** Ímã selecionado (ou null). */
+  const selecionado = () =>
+    estado.selecao?.tipo === 'ima' ? estado.imas.find((i) => i.id === estado.selecao.id) ?? null : null;
+  /** Bússola avulsa selecionada (ou null). */
+  const bussolaSelecionada = () =>
+    estado.selecao?.tipo === 'bussola'
+      ? estado.bussolas.find((b) => b.id === estado.selecao.id) ?? null
+      : null;
 
   /** Algo nos ímãs ou na Terra mudou: o campo precisa ser recalculado. */
   function campoMudou() {
@@ -218,7 +252,7 @@ export function montarCampoMagnetico(raiz) {
     return u >= -REGUA_PX.folga && u <= L + REGUA_PX.folga + 18 && v >= 0 && v <= REGUA_PX.altura;
   }
 
-  /** Mantém ímãs, sensor e régua dentro da área visível. */
+  /** Mantém ímãs, bússolas, sensor e régua dentro da área visível. */
   function limitarPosicoes() {
     const mx = largura / 2 / escala;
     const my = altura / 2 / escala;
@@ -226,11 +260,18 @@ export function montarCampoMagnetico(raiz) {
       obj.x = Math.max(-mx, Math.min(mx, obj.x));
       obj.y = Math.max(-my, Math.min(my, obj.y));
     }
+    // a bússola avulsa fica inteira à vista
+    const r = RAIO_BUSSOLA / escala;
+    for (const b of estado.bussolas) {
+      b.x = Math.max(-mx + r, Math.min(mx - r, b.x));
+      b.y = Math.max(-my + r, Math.min(my - r, b.y));
+    }
   }
 
   // ---- Desenho ----
   function pedirDesenho() {
-    if (desenhoPendente) return;
+    camadaValida = false; // algo mudou por ação do usuário
+    if (desenhoPendente || animando) return; // a animação já vai redesenhar
     desenhoPendente = true;
     requestAnimationFrame(() => {
       desenhoPendente = false;
@@ -239,6 +280,33 @@ export function montarCampoMagnetico(raiz) {
   }
 
   function desenhar() {
+    if (!camadaValida) {
+      desenharCamadaFixa();
+      camadaValida = true;
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(camadaFixa, 0, 0);
+    ctx.restore();
+    desenharBussolasAvulsas();
+    desenharLeituraSensor();
+    if (!animando && estado.bussolas.some((b) => !emRepouso(b, campoEm(b.x, b.y)))) {
+      iniciarAnimacao();
+    }
+  }
+
+  /** Desenha na camada fixa (as funções de desenho usam `ctx`). */
+  function desenharCamadaFixa() {
+    const principal = ctx;
+    ctx = ctxFixo;
+    try {
+      desenharFixos();
+    } finally {
+      ctx = principal;
+    }
+  }
+
+  function desenharFixos() {
     ctx.fillStyle = CORES.fundo;
     ctx.fillRect(0, 0, largura, altura);
 
@@ -252,7 +320,7 @@ export function montarCampoMagnetico(raiz) {
       if (linhas) desenharLinhas(ctx, linhas.map((l) => l.map((p) => paraTela(p.x, p.y))));
     }
 
-    desenharBussolas();
+    if (estado.mostrarGrade) desenharBussolas();
     const sel = selecionado();
     for (const ima of estado.imas) {
       desenharIma(ctx, ima, paraTela(ima.x, ima.y), escala, ima === sel);
@@ -278,7 +346,51 @@ export function montarCampoMagnetico(raiz) {
       }
       desenharNorte(ctx, largura - 34, y);
     }
-    desenharLeituraSensor();
+  }
+
+  function desenharBussolasAvulsas() {
+    const sel = bussolaSelecionada();
+    for (const b of estado.bussolas) {
+      const p = paraTela(b.x, b.y);
+      desenharBussolaAvulsa(ctx, p, RAIO_BUSSOLA, b.angulo, b === sel);
+      if (precisaAvisoSemTerra(campoEm(b.x, b.y), estado.terra.ligado)) {
+        desenharAvisoBussola(ctx, p, RAIO_BUSSOLA, largura, altura, [
+          'Sem o campo da Terra, a agulha',
+          'não teria para onde apontar.',
+        ]);
+      }
+    }
+  }
+
+  // ---- Animação das agulhas (só roda enquanto alguma agulha se mexe) ----
+  function iniciarAnimacao() {
+    animando = true;
+    ultimoQuadro = performance.now();
+    requestAnimationFrame(quadroAnimacao);
+  }
+
+  function quadroAnimacao(agora) {
+    if (desmontado) return;
+    // limita o passo, por exemplo ao voltar de outra aba do navegador
+    const dt = Math.min(0.05, Math.max(0, (agora - ultimoQuadro) / 1000));
+    ultimoQuadro = agora;
+    let algumaSeMexe = false;
+    for (const b of estado.bussolas) {
+      const campo = campoEm(b.x, b.y);
+      if (reduzirMovimento) {
+        if (campo.bx || campo.by) b.angulo = Math.atan2(campo.by, campo.bx);
+        b.velocidade = 0;
+      } else {
+        passoAgulha(b, campo, dt);
+      }
+      if (!emRepouso(b, campo)) algumaSeMexe = true;
+    }
+    animando = false;
+    desenhar();
+    if (algumaSeMexe && !animando) {
+      animando = true;
+      requestAnimationFrame(quadroAnimacao);
+    }
   }
 
   function desenharBussolas() {
@@ -352,6 +464,10 @@ export function montarCampoMagnetico(raiz) {
     canvas.style.width = `${largura}px`;
     canvas.style.height = `${altura}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    camadaFixa.width = canvas.width;
+    camadaFixa.height = canvas.height;
+    ctxFixo.setTransform(dpr, 0, 0, dpr, 0, 0);
+    camadaValida = false;
     escala = Math.min(largura, altura) / LARGURA_VISIVEL;
     limitarPosicoes();
     campoMudou();
@@ -359,10 +475,8 @@ export function montarCampoMagnetico(raiz) {
   }
 
   // ---- Ímãs: adicionar, selecionar, remover ----
-  /** Procura um lugar livre perto do centro para um ímã novo. */
-  function lugarLivre(tipo) {
-    const novo = criarIma(tipo);
-    const r = raioEnvolvente(novo);
+  /** Procura um lugar livre perto do centro para um objeto de raio r (m). */
+  function lugarLivre(r) {
     const v = vista();
     // deixa livre a faixa de cima, onde aparece o painel do ímã selecionado
     const topo = v.y0 + (altura > 320 ? 100 : 0) / escala;
@@ -374,6 +488,7 @@ export function montarCampoMagnetico(raiz) {
       if (x - r < v.x0 || x + r > v.x1 || y - r < topo || y + r > v.y1) continue;
       const livre =
         estado.imas.every((o) => Math.hypot(o.x - x, o.y - y) > raioEnvolvente(o) + r + 0.01) &&
+        estado.bussolas.every((o) => Math.hypot(o.x - x, o.y - y) > (2 * RAIO_BUSSOLA + 6) / escala) &&
         Math.hypot(estado.sensor.x - x, estado.sensor.y - y) > r + 0.025;
       if (livre) return { x, y };
     }
@@ -382,35 +497,55 @@ export function montarCampoMagnetico(raiz) {
 
   function adicionarIma(tipo) {
     if (estado.imas.length >= MAX_IMAS) return;
-    const { x, y } = lugarLivre(tipo);
+    const { x, y } = lugarLivre(raioEnvolvente(criarIma(tipo)));
     const ima = criarIma(tipo, x, y, 0);
     estado.imas.push(ima);
-    selecionar(ima.id);
+    selecionar({ tipo: 'ima', id: ima.id });
     campoMudou();
+    atualizarControles();
+  }
+
+  function adicionarBussola() {
+    if (estado.bussolas.length >= MAX_BUSSOLAS) return;
+    const { x, y } = lugarLivre((RAIO_BUSSOLA + 4) / escala);
+    // a agulha começa apontando para a direita (leste) e depois se alinha
+    const b = { id: proximoIdBussola++, x, y, angulo: 0, velocidade: 0 };
+    estado.bussolas.push(b);
+    selecionar({ tipo: 'bussola', id: b.id });
     atualizarControles();
   }
 
   function removerSelecionado() {
-    const sel = selecionado();
-    if (!sel) return;
-    estado.imas = estado.imas.filter((i) => i !== sel);
+    const ima = selecionado();
+    const bussola = bussolaSelecionada();
+    if (ima) {
+      estado.imas = estado.imas.filter((i) => i !== ima);
+      campoMudou();
+    } else if (bussola) {
+      estado.bussolas = estado.bussolas.filter((b) => b !== bussola);
+    } else return;
     selecionar(null);
-    campoMudou();
     atualizarControles();
     canvas.focus();
   }
 
-  function selecionar(id) {
-    estado.selecionadoId = id;
-    const sel = selecionado();
-    painelIma.hidden = !sel;
+  /** Seleciona um ímã ou uma bússola ({ tipo, id }) ou nada (null). */
+  function selecionar(selecao) {
+    estado.selecao = selecao;
+    const ima = selecionado();
+    const bussola = bussolaSelecionada();
+    painelIma.hidden = !ima && !bussola;
+    painelIma.classList.toggle('de-bussola', !!bussola);
     pedirDesenho();
-    if (sel) {
-      const iguais = estado.imas.filter((i) => i.tipo === sel.tipo);
-      const numero = iguais.length > 1 ? ` ${iguais.indexOf(sel) + 1}` : '';
-      nomeIma.textContent = `${TIPOS[sel.tipo].nomeCompleto}${numero}`;
-      entradaForca.value = String(sel.momento);
-      saidaForca.textContent = `${formatoForca.format(sel.momento)} A·m²`;
+    if (ima) {
+      const iguais = estado.imas.filter((i) => i.tipo === ima.tipo);
+      const numero = iguais.length > 1 ? ` ${iguais.indexOf(ima) + 1}` : '';
+      nomeIma.textContent = `${TIPOS[ima.tipo].nomeCompleto}${numero}`;
+      entradaForca.value = String(ima.momento);
+      saidaForca.textContent = `${formatoForca.format(ima.momento)} A·m²`;
+    } else if (bussola) {
+      const numero = estado.bussolas.length > 1 ? ` ${estado.bussolas.indexOf(bussola) + 1}` : '';
+      nomeIma.textContent = `Bússola${numero}`;
     }
   }
 
@@ -434,6 +569,11 @@ export function montarCampoMagnetico(raiz) {
     const m = paraMundoTela(p.x, p.y);
     const s = paraTela(estado.sensor.x, estado.sensor.y);
     if (Math.hypot(p.x - s.x, p.y - s.y) <= alcance) return { tipo: 'sensor' };
+    for (let i = estado.bussolas.length - 1; i >= 0; i--) {
+      const b = estado.bussolas[i];
+      const c = paraTela(b.x, b.y);
+      if (Math.hypot(p.x - c.x, p.y - c.y) <= RAIO_BUSSOLA + 4) return { tipo: 'bussola', bussola: b };
+    }
     const sel = selecionado();
     if (sel) {
       const a = alcaIma(sel);
@@ -457,7 +597,7 @@ export function montarCampoMagnetico(raiz) {
     const m = paraMundoTela(p.x, p.y);
     const alvo = alvoEm(p, ev.pointerType === 'touch' ? 28 : 18);
     if (!alvo) {
-      if (estado.selecionadoId !== null) {
+      if (estado.selecao !== null) {
         selecionar(null);
         pedirDesenho();
       }
@@ -467,8 +607,12 @@ export function montarCampoMagnetico(raiz) {
     if (alvo.tipo === 'sensor') {
       arrasto.dx = estado.sensor.x - m.x;
       arrasto.dy = estado.sensor.y - m.y;
+    } else if (alvo.tipo === 'bussola') {
+      selecionar({ tipo: 'bussola', id: alvo.bussola.id });
+      arrasto.dx = alvo.bussola.x - m.x;
+      arrasto.dy = alvo.bussola.y - m.y;
     } else if (alvo.tipo === 'ima') {
-      selecionar(alvo.ima.id);
+      selecionar({ tipo: 'ima', id: alvo.ima.id });
       arrasto.dx = alvo.ima.x - m.x;
       arrasto.dy = alvo.ima.y - m.y;
       arrasto.mudaCampo = true;
@@ -502,6 +646,9 @@ export function montarCampoMagnetico(raiz) {
     if (arrasto.tipo === 'sensor') {
       estado.sensor.x = m.x + arrasto.dx;
       estado.sensor.y = m.y + arrasto.dy;
+    } else if (arrasto.tipo === 'bussola') {
+      arrasto.bussola.x = m.x + arrasto.dx;
+      arrasto.bussola.y = m.y + arrasto.dy;
     } else if (arrasto.tipo === 'ima') {
       arrasto.ima.x = m.x + arrasto.dx;
       arrasto.ima.y = m.y + arrasto.dy;
@@ -536,23 +683,24 @@ export function montarCampoMagnetico(raiz) {
 
   function aoTeclar(ev) {
     const sel = selecionado();
+    const objeto = sel ?? bussolaSelecionada(); // ímã ou bússola selecionada
     const passo = 0.005; // 5 mm
     const mapa = { ArrowLeft: [-passo, 0], ArrowRight: [passo, 0], ArrowUp: [0, -passo], ArrowDown: [0, passo] };
     if (ev.key === 'Escape') {
       selecionar(null);
-    } else if (!sel && (mapa[ev.key] || ev.key === 'Tab')) {
-      // sem ímã selecionado, as setas escolhem o primeiro ímã
-      if (ev.key === 'Tab' || !estado.imas.length) return;
-      selecionar(estado.imas[0].id);
-    } else if (sel && mapa[ev.key]) {
-      sel.x += mapa[ev.key][0];
-      sel.y += mapa[ev.key][1];
-      campoMudou();
+    } else if (!objeto && mapa[ev.key]) {
+      // sem nada selecionado, as setas escolhem o primeiro ímã
+      if (!estado.imas.length) return;
+      selecionar({ tipo: 'ima', id: estado.imas[0].id });
+    } else if (objeto && mapa[ev.key]) {
+      objeto.x += mapa[ev.key][0];
+      objeto.y += mapa[ev.key][1];
+      if (sel) campoMudou();
     } else if (sel && (ev.key === 'q' || ev.key === 'Q')) {
       girar(-1);
     } else if (sel && (ev.key === 'e' || ev.key === 'E')) {
       girar(1);
-    } else if (sel && (ev.key === 'Delete' || ev.key === 'Backspace')) {
+    } else if (objeto && (ev.key === 'Delete' || ev.key === 'Backspace')) {
       removerSelecionado();
     } else {
       return;
@@ -564,11 +712,17 @@ export function montarCampoMagnetico(raiz) {
 
   // ---- Botões e controles ----
   function atualizarControles() {
-    const { mostrarLinhas, terra, regua } = estado;
-    botaoLinhas.setAttribute('aria-pressed', String(mostrarLinhas));
+    const { mostrarLinhas, mostrarGrade, terra, regua } = estado;
     // texto completo em telas largas; nome curto (com ✓ quando ligado) no celular
     const rotulo = (ligado, longo, curto) =>
       `<span class="longo">${longo}</span><span class="curto">${ligado ? '✓ ' : ''}${curto}</span>`;
+    botaoGrade.setAttribute('aria-pressed', String(mostrarGrade));
+    botaoGrade.innerHTML = rotulo(
+      mostrarGrade,
+      `${mostrarGrade ? 'Esconder' : 'Mostrar'} grade de bússolas`,
+      'Grade',
+    );
+    botaoLinhas.setAttribute('aria-pressed', String(mostrarLinhas));
     botaoLinhas.innerHTML = rotulo(
       mostrarLinhas,
       `${mostrarLinhas ? 'Esconder' : 'Mostrar'} linhas de campo`,
@@ -580,7 +734,10 @@ export function montarCampoMagnetico(raiz) {
       `${terra.ligado ? 'Desligar' : 'Ligar'} campo da Terra`,
       'Terra',
     );
-    controleTerra.hidden = !terra.ligado;
+    // a classe "desligado" esconde o controle sem mudar a altura da barra
+    // (no computador), para a área da simulação não mudar de tamanho
+    controleTerra.classList.toggle('desligado', !terra.ligado);
+    entradaTerra.disabled = !terra.ligado;
     entradaTerra.value = String(terra.microtesla);
     saidaTerra.textContent = `${terra.microtesla} µT`;
     botaoRegua.setAttribute('aria-pressed', String(regua.visivel));
@@ -594,6 +751,11 @@ export function montarCampoMagnetico(raiz) {
       b.disabled = cheio;
       b.title = cheio ? `Máximo de ${MAX_IMAS} ímãs. Remova um para adicionar outro.` : '';
     }
+    const cheioB = estado.bussolas.length >= MAX_BUSSOLAS;
+    botaoAdicionarBussola.disabled = cheioB;
+    botaoAdicionarBussola.title = cheioB
+      ? `Máximo de ${MAX_BUSSOLAS} bússolas. Remova uma para adicionar outra.`
+      : '';
   }
 
   function aoClicar(ev) {
@@ -601,6 +763,8 @@ export function montarCampoMagnetico(raiz) {
     if (!botao) return;
     const acao = botao.dataset.acao;
     if (acao === 'adicionar') adicionarIma(botao.dataset.tipo);
+    else if (acao === 'adicionar-bussola') adicionarBussola();
+    else if (acao === 'grade') estado.mostrarGrade = !estado.mostrarGrade;
     else if (acao === 'linhas') estado.mostrarLinhas = !estado.mostrarLinhas;
     else if (acao === 'terra') {
       estado.terra.ligado = !estado.terra.ligado;
@@ -660,6 +824,7 @@ export function montarCampoMagnetico(raiz) {
 
   // função de limpeza, chamada ao sair da página
   return () => {
+    desmontado = true;
     observador.disconnect();
     raiz.removeEventListener('click', aoClicar);
   };

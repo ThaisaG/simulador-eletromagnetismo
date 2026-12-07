@@ -294,6 +294,25 @@ button:disabled {
   margin-right: 6px;
 }
 
+.icone-bussola {
+  display: inline-block;
+  vertical-align: middle;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  border: 2px solid #6d6d6d;
+  border-radius: 50%;
+  box-sizing: border-box;
+  background:
+    linear-gradient(to bottom, #c62828 50%, #8a8a8a 50%) center / 3px 10px no-repeat,
+    #fff;
+}
+
+/* bússola selecionada: o painel não mostra força nem botões de girar */
+.painel-ima.de-bussola .so-ima {
+  display: none;
+}
+
 .icone-ima.barra {
   width: 22px;
   height: 8px;
@@ -334,9 +353,12 @@ button:disabled {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
-.painel-ima[hidden],
-.controle-terra[hidden] {
+.painel-ima[hidden] {
   display: none;
+}
+
+.controle-terra.desligado {
+  visibility: hidden;
 }
 
 .painel-topo {
@@ -389,6 +411,9 @@ button:disabled {
   .controles > .controle-deslizante {
     flex-basis: 100%;
   }
+  .controle-terra.desligado {
+    display: none;
+  }
   .controles > .controle-deslizante input {
     flex: 1;
   }
@@ -398,7 +423,8 @@ button:disabled {
   .barra-topo {
     padding: 4px 12px;
   }
-  .icone-ima {
+  .icone-ima,
+  .icone-bussola {
     margin-right: 0;
   }
   /* painel do ímã: largura toda, em duas linhas baixas */

@@ -355,3 +355,99 @@ export function desenharNorte(ctx, x, y) {
   ctx.fillText('Norte', x, y + 26);
   ctx.restore();
 }
+
+/**
+ * Bússola avulsa: maior que as da grade, com os pontos cardeais no
+ * mostrador (N, L, S, O) e a agulha girando com inércia.
+ */
+export function desenharBussolaAvulsa(ctx, p, raio, angulo, selecionada) {
+  ctx.save();
+  // caixa da bússola
+  ctx.shadowColor = 'rgba(0,0,0,0.25)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 2;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, raio, 0, Math.PI * 2);
+  ctx.fillStyle = '#f4f1ea';
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = selecionada ? 3 : 2;
+  ctx.strokeStyle = selecionada ? CORES.selecao : '#6d6d6d';
+  if (selecionada) ctx.setLineDash([6, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // mostrador
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, raio - 4, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // marcas a cada 30° e pontos cardeais (norte para cima na tela)
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    ctx.moveTo(p.x + (raio - 5) * Math.cos(a), p.y + (raio - 5) * Math.sin(a));
+    ctx.lineTo(p.x + (raio - 8) * Math.cos(a), p.y + (raio - 8) * Math.sin(a));
+  }
+  ctx.stroke();
+  ctx.font = 'bold 8px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#555';
+  const d = raio - 12;
+  ctx.fillText('N', p.x, p.y - d);
+  ctx.fillText('S', p.x, p.y + d);
+  ctx.fillText('L', p.x + d, p.y);
+  ctx.fillText('O', p.x - d, p.y);
+  // agulha: metade vermelha (Norte da agulha) aponta no sentido de B
+  const c = Math.cos(angulo);
+  const s = Math.sin(angulo);
+  const comp = raio - 7;
+  const meia = 4;
+  ctx.beginPath();
+  ctx.moveTo(p.x + comp * c, p.y + comp * s);
+  ctx.lineTo(p.x - meia * s, p.y + meia * c);
+  ctx.lineTo(p.x + meia * s, p.y - meia * c);
+  ctx.closePath();
+  ctx.fillStyle = CORES.norte;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(p.x - comp * c, p.y - comp * s);
+  ctx.lineTo(p.x - meia * s, p.y + meia * c);
+  ctx.lineTo(p.x + meia * s, p.y - meia * c);
+  ctx.closePath();
+  ctx.fillStyle = '#8a8a8a';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#333';
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Aviso curto (duas linhas) logo abaixo da bússola, sempre dentro da tela. */
+export function desenharAvisoBussola(ctx, p, raio, largura, altura, linhas) {
+  ctx.save();
+  ctx.font = '600 12px system-ui, sans-serif';
+  const w = Math.max(...linhas.map((l) => ctx.measureText(l).width)) + 16;
+  const h = linhas.length * 16 + 10;
+  let x = Math.max(4, Math.min(largura - w - 4, p.x - w / 2));
+  let y = p.y + raio + 8;
+  if (y + h > altura - 4) y = p.y - raio - 8 - h; // sem espaço embaixo: em cima
+  ctx.fillStyle = 'rgba(255, 248, 225, 0.97)';
+  ctx.strokeStyle = '#b26a00';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, 6);
+  else ctx.rect(x, y, w, h);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#5d3a00';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  linhas.forEach((l, i) => ctx.fillText(l, x + 8, y + 6 + i * 16));
+  ctx.restore();
+}
