@@ -136,6 +136,35 @@ O campo magnético da Terra, na superfície, fica entre cerca de 25 µT e 65 µT
 dependendo do lugar. O valor para Mossoró pode ser consultado em calculadoras do
 campo geomagnético na internet (por exemplo, a da NOAA).
 
+#### Aplicações: Ressonância Magnética
+
+No módulo Campo Magnético, o botão **Aplicações** (no alto da tela) abre a cena
+**Ressonância Magnética**: um modelo simplificado, feito para o professor explicar
+em sala como funciona o exame. A tela mostra um aparelho de ressonância (um grande
+solenoide em corte), uma fatia do corpo com cerca de 30 prótons desenhados como
+pequenos ímãs que giram como piões, a bobina receptora e o gráfico **sinal na
+bobina × tempo**.
+
+- **Modo Aula**: cinco etapas, com os botões **Anterior** e **Próxima etapa**:
+  1. prótons são pequenos ímãs (sem campo, apontam ao acaso);
+  2. o campo principal B0 (de 0,5 a 3 T): os prótons tendem a se alinhar e giram
+     na frequência de Larmor, f = 42,58 MHz/T × B0;
+  3. o pulso de rádio (campo B1 oscilante): só inclina os prótons se a frequência
+     do pulso for a de Larmor (tolerância de 0,5%), com o aviso **Em ressonância ✔**
+     ou **Fora de ressonância**;
+  4. o sinal: depois do pulso, os prótons voltam e induzem uma corrente na bobina
+     (lei de Faraday); o tecido A (como gordura) volta antes do tecido B (como
+     líquido), o que dá o contraste da imagem;
+  5. o gradiente: o campo varia ±3% de um lado ao outro da fatia, cada região gira
+     numa frequência diferente (cores) e o pulso escolhe qual faixa responde
+     (destacada). Toque num próton para usar a frequência dele no pulso.
+- **Modo Livre**: todos os controles juntos (B0, pulso, dois tecidos, gradiente).
+
+O valor real da frequência aparece sempre na tela. A animação é em "câmera lenta":
+na realidade, os prótons giram milhões de vezes por segundo. O botão **ⓘ Mais
+informações** explica por que não se pode entrar com metal na sala do exame. O
+modelo é clássico e simplificado: a descrição completa envolve física quântica.
+
 ---
 
 ## Como ver o simulador online
@@ -312,6 +341,12 @@ outras coisas:
 - a agulha da bússola avulsa se alinha ao campo, oscila com amplitude cada vez
   menor, oscila mais rápido em campo mais forte, gira pelo caminho mais curto e o
   aviso "sem o campo da Terra" aparece só quando deve (`agulha.test.js`).
+- a **ressonância magnética** (`ressonancia.test.js`): a frequência de Larmor
+  (1,5 T → cerca de 63,9 MHz; 3 T → cerca de 127,7 MHz) é proporcional ao campo;
+  a condição de ressonância (tolerância de 0,5%) aceita a frequência certa e recusa
+  as erradas; o pulso na frequência certa deixa os prótons a 90° e fora dela quase
+  não age; o tecido A volta antes do B; com o gradiente, cada faixa da fatia
+  ressoa sozinha.
 
 ## Tecnologia
 
@@ -344,6 +379,11 @@ src/modulos/campo-magnetico/       módulo Campo Magnético
   painel-grafico.js                painel dos gráficos B × tempo e B × distância
   desenho.js                       desenho na tela (Canvas 2D)
   simulacao.js                     menus, toques e arrastes
+src/modulos/ressonancia/           cena Ressonância Magnética (Aplicações)
+  fisica.js                        frequência de Larmor, ressonância e animação dos prótons
+  textos.js                        textos das etapas e de "Mais informações"
+  desenho.js                       desenho do aparelho, prótons, bobina e campo B1
+  cena.js                          modos Aula e Livre, controles e animação
 tests/                             testes automáticos
 ```
 

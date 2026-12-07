@@ -115,6 +115,12 @@ export function montarCampoMagnetico(raiz) {
       <header class="barra-topo">
         <a class="voltar" href="#/">← Início</a>
         <h1 id="titulo-sim">Campo Magnético</h1>
+        <div class="menu menu-topo">
+          <button type="button" class="botao pequeno secundario" data-menu="aplicacoes" aria-expanded="false" aria-controls="menu-aplicacoes">Aplicações <span aria-hidden="true">▾</span></button>
+          <div class="menu-painel menu-abaixo" id="menu-aplicacoes" hidden>
+            <a class="item-menu" href="#/campo-magnetico/ressonancia">🧲 Ressonância Magnética</a>
+          </div>
+        </div>
       </header>
       <p class="dica">
         Toque num objeto para ver os controles e arraste para mover. A
