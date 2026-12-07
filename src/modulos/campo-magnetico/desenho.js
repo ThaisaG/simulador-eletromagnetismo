@@ -1,0 +1,357 @@
+/**
+ * Funções de desenho no Canvas 2D (sem física aqui).
+ * Coordenadas em pixels de tela, exceto quando indicado.
+ */
+import { BARRA, DISCO, FERRADURA, amostrarContorno } from './imas.js';
+import { marcasRegua } from './regua.js';
+
+export const CORES = {
+  fundo: '#fbf8f1',
+  norte: '#c62828',
+  sul: '#1f4e8c',
+  linha: 'rgba(60, 72, 88, 0.55)',
+  bussolaAro: 'rgba(60, 60, 60, 0.35)',
+  sensor: '#2e7d32',
+  selecao: '#b3541e',
+  texto: '#1d1d1d',
+};
+
+/** Ponta de seta em `a`, apontando na direção de a → b. */
+export function desenharSeta(ctx, a, b, tamanho = 7) {
+  const ang = Math.atan2(b.y - a.y, b.x - a.x);
+  ctx.beginPath();
+  ctx.moveTo(a.x + tamanho * Math.cos(ang), a.y + tamanho * Math.sin(ang));
+  ctx.lineTo(a.x + tamanho * Math.cos(ang + 2.5), a.y + tamanho * Math.sin(ang + 2.5));
+  ctx.lineTo(a.x + tamanho * Math.cos(ang - 2.5), a.y + tamanho * Math.sin(ang - 2.5));
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Linhas de campo (já em pixels), com setas a cada ~130 px. */
+export function desenharLinhas(ctx, linhasTela) {
+  ctx.save();
+  ctx.strokeStyle = CORES.linha;
+  ctx.fillStyle = CORES.linha;
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = 'round';
+  for (const pts of linhasTela) {
+    if (pts.length < 2) continue;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+    let percorrido = 0;
+    let proxima = 55;
+    for (let i = 1; i < pts.length; i++) {
+      percorrido += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      if (percorrido >= proxima) {
+        desenharSeta(ctx, pts[i], { x: 2 * pts[i].x - pts[i - 1].x, y: 2 * pts[i].y - pts[i - 1].y });
+        proxima += 130;
+      }
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Bússola: aro e agulha (vermelha = Norte da agulha, aponta no sentido de B).
+ * Se `ang` for null (campo zero), a agulha não aparece.
+ */
+export function desenharBussola(ctx, px, py, raio, ang, translucida) {
+  ctx.beginPath();
+  ctx.arc(px, py, raio, 0, Math.PI * 2);
+  ctx.fillStyle = translucida ? 'rgba(255,255,255,0.6)' : '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = CORES.bussolaAro;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  if (ang === null) {
+    ctx.beginPath();
+    ctx.arc(px, py, 2, 0, Math.PI * 2);
+    ctx.fillStyle = '#9e9e9e';
+    ctx.fill();
+    return;
+  }
+  const c = Math.cos(ang);
+  const s = Math.sin(ang);
+  const comp = raio * 0.85;
+  const meia = raio * 0.25;
+  ctx.beginPath();
+  ctx.moveTo(px + comp * c, py + comp * s);
+  ctx.lineTo(px - meia * s, py + meia * c);
+  ctx.lineTo(px + meia * s, py - meia * c);
+  ctx.closePath();
+  ctx.fillStyle = CORES.norte;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(px - comp * c, py - comp * s);
+  ctx.lineTo(px - meia * s, py + meia * c);
+  ctx.lineTo(px + meia * s, py - meia * c);
+  ctx.closePath();
+  ctx.fillStyle = '#9e9e9e';
+  ctx.fill();
+}
+
+/** Alça redonda (com seta curva) usada para girar ímãs e a régua. */
+export function desenharAlca(ctx, de, alca) {
+  ctx.save();
+  ctx.strokeStyle = '#555';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(de.x, de.y);
+  ctx.lineTo(alca.x, alca.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(alca.x, alca.y, 11, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(alca.x, alca.y, 5.5, -2.2, 1.4);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Letra sempre "em pé", no ponto local (x, y) de um contexto girado. */
+function letra(ctx, texto, x, y, angulo) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-angulo);
+  ctx.fillText(texto, 0, 1);
+  ctx.restore();
+}
+
+const contornosSelecao = {};
+
+/**
+ * Desenha um ímã.
+ * @param {object} ima
+ * @param {{x:number,y:number}} centro posição do ímã em pixels
+ * @param {number} escala pixels por metro
+ * @param {boolean} selecionado
+ */
+export function desenharIma(ctx, ima, centro, escala, selecionado) {
+  ctx.save();
+  ctx.translate(centro.x, centro.y);
+  ctx.rotate(ima.angulo);
+
+  if (selecionado) {
+    contornosSelecao[ima.tipo] ??= amostrarContorno(ima.tipo, 0.004, 160);
+    ctx.beginPath();
+    for (const p of contornosSelecao[ima.tipo]) ctx.lineTo(p.x * escala, p.y * escala);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(179, 84, 30, 0.12)';
+    ctx.fill();
+    ctx.strokeStyle = CORES.selecao;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  ctx.shadowColor = 'rgba(0,0,0,0.25)';
+  ctx.shadowBlur = 5;
+  ctx.shadowOffsetY = 2;
+  let tamanhoLetra;
+  let posN;
+  let posS;
+
+  if (ima.tipo === 'barra') {
+    const L = BARRA.comprimento * escala;
+    const W = BARRA.largura * escala;
+    ctx.fillStyle = CORES.sul;
+    ctx.fillRect(-L / 2, -W / 2, L / 2, W);
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = CORES.norte;
+    ctx.fillRect(0, -W / 2, L / 2, W);
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-L / 2, -W / 2, L, W);
+    tamanhoLetra = W * 0.6;
+    posN = { x: L / 4, y: 0 };
+    posS = { x: -L / 4, y: 0 };
+  } else if (ima.tipo === 'disco') {
+    const r = DISCO.raio * escala;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, Math.PI / 2, (3 * Math.PI) / 2);
+    ctx.fillStyle = CORES.sul;
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
+    ctx.fillStyle = CORES.norte;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    tamanhoLetra = r * 0.7;
+    posN = { x: r * 0.45, y: 0 };
+    posS = { x: -r * 0.45, y: 0 };
+  } else {
+    const { pontaX, curvaX, braco, espessura } = FERRADURA;
+    const e = escala;
+    ctx.lineWidth = espessura * e;
+    ctx.lineCap = 'butt';
+    // metade Sul (braço de baixo, y > 0)
+    ctx.beginPath();
+    ctx.moveTo(pontaX * e, braco * e);
+    ctx.lineTo(curvaX * e, braco * e);
+    ctx.arc(curvaX * e, 0, braco * e, Math.PI / 2, Math.PI, false);
+    ctx.strokeStyle = CORES.sul;
+    ctx.stroke();
+    ctx.shadowColor = 'transparent';
+    // metade Norte (braço de cima, y < 0)
+    ctx.beginPath();
+    ctx.moveTo(pontaX * e, -braco * e);
+    ctx.lineTo(curvaX * e, -braco * e);
+    ctx.arc(curvaX * e, 0, braco * e, -Math.PI / 2, -Math.PI, true);
+    ctx.strokeStyle = CORES.norte;
+    ctx.stroke();
+    // faixas claras nas pontas (polos)
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    const faixa = 0.008 * e;
+    ctx.fillRect(pontaX * e - faixa, (-braco - espessura / 2) * e, faixa, espessura * e);
+    ctx.fillRect(pontaX * e - faixa, (braco - espessura / 2) * e, faixa, espessura * e);
+    tamanhoLetra = espessura * e * 0.65;
+    posN = { x: (pontaX - 0.016) * e, y: -braco * e };
+    posS = { x: (pontaX - 0.016) * e, y: braco * e };
+  }
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold ${Math.max(11, Math.round(tamanhoLetra))}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  letra(ctx, 'N', posN.x, posN.y, ima.angulo);
+  letra(ctx, 'S', posS.x, posS.y, ima.angulo);
+  ctx.restore();
+}
+
+/** Etiqueta com fundo branco e borda colorida. */
+export function desenharEtiqueta(ctx, texto, x, y, largura, cor) {
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.strokeStyle = cor;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, largura, 28, 6);
+  else ctx.rect(x, y, largura, 28);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = CORES.texto;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(texto, x + 8, y + 14.5);
+}
+
+/** Corpo do sensor e a seta da direção de B (ang = null: sem seta). */
+export function desenharSensor(ctx, p, ang) {
+  ctx.save();
+  if (ang !== null) {
+    const fim = { x: p.x + 34 * Math.cos(ang), y: p.y + 34 * Math.sin(ang) };
+    ctx.strokeStyle = CORES.sensor;
+    ctx.fillStyle = CORES.sensor;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(fim.x, fim.y);
+    ctx.stroke();
+    desenharSeta(ctx, fim, { x: fim.x + Math.cos(ang), y: fim.y + Math.sin(ang) });
+  }
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 15, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(46, 125, 50, 0.18)';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = CORES.sensor;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+  ctx.fillStyle = CORES.sensor;
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Altura da régua e folga antes do 0 e depois do fim, em pixels. */
+export const REGUA_PX = { altura: 40, folga: 10 };
+
+/**
+ * Régua: `zero` é a posição (px) da marca 0; ângulo em rad.
+ * `pxPorCm` converte centímetros em pixels.
+ */
+export function desenharRegua(ctx, zero, angulo, comprimentoCm, escala) {
+  const pxPorCm = escala / 100;
+  const L = comprimentoCm * pxPorCm;
+  const { altura, folga } = REGUA_PX;
+  ctx.save();
+  ctx.translate(zero.x, zero.y);
+  ctx.rotate(angulo);
+  ctx.shadowColor = 'rgba(0,0,0,0.2)';
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 2;
+  ctx.fillStyle = 'rgba(246, 224, 150, 0.9)';
+  ctx.fillRect(-folga, 0, L + 2 * folga + 18, altura);
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = 'rgba(120, 90, 20, 0.8)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(-folga, 0, L + 2 * folga + 18, altura);
+
+  ctx.strokeStyle = '#3b3b3b';
+  ctx.fillStyle = '#3b3b3b';
+  ctx.font = '600 11px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  const tamanhos = { grande: 14, media: 9, pequena: 5 };
+  ctx.beginPath();
+  for (const m of marcasRegua(escala, comprimentoCm)) {
+    const x = m.cm * pxPorCm;
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, tamanhos[m.tamanho]);
+    if (m.rotulo) ctx.fillText(m.rotulo, x, 30);
+  }
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.fillText('cm', L + 11, 30);
+  ctx.restore();
+}
+
+/** Seta do norte geográfico, no canto da tela (centro em x, y). */
+export function desenharNorte(ctx, x, y) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x - 28, y - 34, 56, 70, 8);
+  else ctx.rect(x - 28, y - 34, 56, 70);
+  ctx.fill();
+  ctx.stroke();
+  // seta: metade vermelha aponta para o norte
+  ctx.fillStyle = CORES.norte;
+  ctx.beginPath();
+  ctx.moveTo(x, y - 16);
+  ctx.lineTo(x + 7, y + 2);
+  ctx.lineTo(x, y - 2);
+  ctx.lineTo(x - 7, y + 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#8a8a8a';
+  ctx.beginPath();
+  ctx.moveTo(x, y + 14);
+  ctx.lineTo(x + 7, y + 2);
+  ctx.lineTo(x, y - 2);
+  ctx.lineTo(x - 7, y + 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = CORES.texto;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.fillText('N', x, y - 25);
+  ctx.font = '600 10px system-ui, sans-serif';
+  ctx.fillText('Norte', x, y + 26);
+  ctx.restore();
+}

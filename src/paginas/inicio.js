@@ -10,7 +10,7 @@ const MODULOS = [
   {
     titulo: 'Campo Magnético',
     descricao:
-      'Arraste e gire um ímã, observe as bússolas e meça o campo com um sensor.',
+      'Ímãs em barra, ferradura e disco, bússolas, sensor em µT, campo da Terra e régua.',
     icone: '<span class="mini-ima"><span>S</span><span>N</span></span>',
     rota: '#/campo-magnetico',
   },

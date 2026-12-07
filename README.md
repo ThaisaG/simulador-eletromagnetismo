@@ -16,16 +16,38 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
 
 ### Campo Magnético
 
-- **Ímã**: arraste para mover; arraste a bolinha redonda na ponta do polo Norte para
-  girar (ou use os botões ↺ e ↻).
+- **Vários ímãs**: use os botões **Adicionar** para colocar ímãs na tela (até 6).
+  Há três tipos: **barra**, **ferradura** e **disco**.
+- **Controles de cada ímã**: toque (ou clique) num ímã para selecioná-lo. Aparece um
+  painel com a **força** do ímã, os botões de **girar** (↺ e ↻) e o botão
+  **Remover**. Para mover, arraste o ímã; para girar, arraste também a bolinha
+  redonda que aparece na frente do ímã selecionado.
+- **Soma dos campos**: o campo mostrado é sempre a soma dos campos de todos os ímãs
+  (e da Terra, se estiver ligada).
 - **Bússolas**: uma grade de bússolas mostra para onde o campo aponta em cada lugar
   (a ponta vermelha é o Norte da agulha).
 - **Sensor**: arraste o círculo verde para medir a intensidade do campo, em
   microtesla (µT). A seta verde mostra a direção do campo naquele ponto.
 - **Linhas de campo**: botão para mostrar ou esconder.
-- **Força do ímã**: controle deslizante para deixar o ímã mais fraco ou mais forte.
+- **Campo da Terra**: botão para ligar ou desligar, com um controle para a
+  intensidade (de 10 a 65 µT). Uma seta no canto da tela indica o **norte
+  geográfico** (para cima na tela). Com a Terra ligada e os ímãs longe, todas as
+  bússolas apontam para o norte, como na vida real.
+- **Régua**: botão para mostrar ou esconder uma régua em centímetros. Arraste a
+  régua para mover e a bolinha da ponta para girar, e meça distâncias na tela.
 
-Para comparar: o campo magnético da Terra em Mossoró vale cerca de 25 a 30 µT.
+**Pelo teclado** (no computador): clique na área da simulação e use as **setas**
+para mover o ímã selecionado, **Q** e **E** para girar, **Delete** para remover e
+**Esc** para fechar o painel.
+
+**Ideias de atividades**: medir com o sensor e a régua como o campo diminui quando
+nos afastamos do ímã; aproximar dois ímãs pelos polos iguais e pelos polos
+diferentes e comparar as linhas de campo; ligar o campo da Terra e encontrar a
+distância a partir da qual a bússola deixa de "obedecer" ao ímã.
+
+O campo magnético da Terra, na superfície, fica entre cerca de 25 µT e 65 µT,
+dependendo do lugar. O valor para Mossoró pode ser consultado em calculadoras do
+campo geomagnético na internet (por exemplo, a da NOAA).
 
 ---
 
@@ -83,7 +105,7 @@ Você só precisa fazer a instalação uma vez.
 
 | Comando | O que faz |
 | --- | --- |
-| `npm test` | roda os testes automáticos, que comparam o campo calculado com a fórmula do dipolo |
+| `npm test` | roda os testes automáticos (fórmula do dipolo, superposição, tipos de ímã, linhas de campo e régua) |
 | `npm run build` | gera a versão final do site na pasta `dist/` |
 | `npm run preview` | mostra no navegador a versão gerada por `npm run build` |
 
@@ -91,18 +113,49 @@ Você só precisa fazer a instalação uma vez.
 
 ## Física usada
 
-O ímã é modelado como um **dipolo magnético** de momento *m* (em A·m²). O campo em
-um ponto à posição **r** do centro do ímã é
+**Ímã em barra e ímã em disco** são modelados como um **dipolo magnético** de
+momento *m* (a "força" do ímã, em A·m²). O campo em um ponto à posição **r** do
+centro do ímã é
 
 B = (μ₀ / 4π) · [3(**m**·**r̂**)**r̂** − **m**] / r³
 
 No eixo do ímã isso dá B = μ₀ m / (2π r³), e no plano do meio (equador),
-B = μ₀ m / (4π r³). As linhas de campo são desenhadas com a equação exata
-r = C·sen²θ. Os testes automáticos (`tests/fisica.test.js`) verificam esses
-resultados.
+B = μ₀ m / (4π r³).
 
-O ímã tem 8 cm de comprimento e a tela mostra uma região de cerca de 30 cm.
-Como em todo modelo de dipolo, os valores muito perto do ímã são aproximados.
+**Ímã em ferradura** é como um ímã em barra dobrado em "U". Um ímã fino
+magnetizado ao longo do comprimento produz o mesmo campo que dois **polos
+magnéticos** nas pontas, um Norte (+q) e um Sul (−q):
+
+B = (μ₀ / 4π) · q · **r̂** / r²
+
+O momento equivalente é m = q × (distância entre as pontas).
+
+**Superposição**: o campo total é a soma vetorial dos campos de todos os ímãs
+mais o campo da Terra (um campo uniforme, apontando para o norte).
+
+**Linhas de campo**: são calculadas passo a passo, seguindo a direção do campo
+total (método numérico do ponto médio).
+
+Tamanhos: o ímã em barra tem 8 cm, a ferradura 7,8 cm, o disco 3 cm de diâmetro,
+e a tela mostra uma região de cerca de 30 cm. Como em todo modelo simplificado,
+os valores muito perto dos ímãs são aproximados.
+
+### Testes automáticos
+
+Os testes ficam na pasta `tests/` e rodam com `npm test`. Eles verificam, entre
+outras coisas:
+
+- o campo do dipolo comparado com a fórmula analítica no eixo e no equador
+  (`fisica.test.js`);
+- a **superposição**: o campo de dois dipolos é a soma dos campos de cada um; dois
+  ímãs iguais no mesmo eixo dobram o campo no meio; dois polos Norte frente a frente
+  anulam o campo no meio; o campo da Terra é somado corretamente
+  (`superposicao.test.js`);
+- os tipos de ímã: a ferradura vista de longe é igual a um dipolo, e entre as pontas
+  o campo vai do Norte para o Sul (`imas.test.js`);
+- as linhas de campo calculadas numericamente seguem a curva exata do dipolo,
+  r = C·sen²θ, e saem do polo Norte para chegar ao polo Sul (`linhas.test.js`);
+- as marcas da régua correspondem à escala da tela (`regua.test.js`).
 
 ## Tecnologia
 
@@ -121,9 +174,13 @@ src/main.js                        navegação entre as páginas
 src/estilo.css                     aparência
 src/paginas/inicio.js              página inicial com os módulos
 src/modulos/campo-magnetico/       módulo Campo Magnético
-  fisica.js                        cálculo do campo (dipolo)
-  simulacao.js                     desenho e interação
-tests/fisica.test.js               testes automáticos
+  fisica.js                        cálculo do campo (dipolo, polo, Terra, soma)
+  imas.js                          tipos de ímã: barra, ferradura e disco
+  linhas.js                        cálculo das linhas de campo
+  regua.js                         marcas da régua em centímetros
+  desenho.js                       desenho na tela (Canvas 2D)
+  simulacao.js                     botões, toques e arrastes
+tests/                             testes automáticos
 ```
 
 ### Configuração do GitHub Pages (feita uma única vez)

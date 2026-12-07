@@ -44,6 +44,78 @@ export function campoDipolo(ima, x, y) {
   };
 }
 
+/**
+ * Campo de um dipolo já descrito pelas componentes do momento.
+ * `d` = { x, y, mx, my } (posição em m, momento em A·m²).
+ * Soma o resultado em `saida` (para evitar criar objetos no laço).
+ */
+function somarDipolo(d, x, y, saida) {
+  const rx = x - d.x;
+  const ry = y - d.y;
+  const r2 = rx * rx + ry * ry;
+  if (r2 === 0) return;
+  const r = Math.sqrt(r2);
+  const ux = rx / r;
+  const uy = ry / r;
+  const mDotU = d.mx * ux + d.my * uy;
+  const fator = K / (r2 * r);
+  saida.bx += fator * (3 * mDotU * ux - d.mx);
+  saida.by += fator * (3 * mDotU * uy - d.my);
+}
+
+/**
+ * Campo de um polo magnético pontual de "carga" q (em A·m), somado em `saida`:
+ *   B = (μ0 / 4π) · q · r̂ / r²
+ * q > 0 é um polo Norte (o campo sai dele); q < 0, um polo Sul.
+ * Um par de polos +q e −q separados por d equivale a um dipolo m = q·d.
+ */
+function somarPolo(p, x, y, saida) {
+  const rx = x - p.x;
+  const ry = y - p.y;
+  const r2 = rx * rx + ry * ry;
+  if (r2 === 0) return;
+  const fator = (K * p.q) / (r2 * Math.sqrt(r2));
+  saida.bx += fator * rx;
+  saida.by += fator * ry;
+}
+
+/**
+ * Campo magnético da Terra visto de cima (componente horizontal),
+ * apontando para o norte. Na tela, o norte fica para cima (y negativo).
+ *
+ * @param {number} microtesla intensidade, em µT
+ * @param {number} anguloNorte direção do norte na tela (rad); −π/2 = para cima
+ * @returns {{bx:number, by:number}} em tesla
+ */
+export function campoTerra(microtesla, anguloNorte = -Math.PI / 2) {
+  const b = microtesla * 1e-6;
+  return { bx: b * Math.cos(anguloNorte), by: b * Math.sin(anguloNorte) };
+}
+
+/**
+ * Princípio da superposição: o campo total é a soma vetorial dos campos
+ * de todos os dipolos, de todos os polos e de um campo uniforme
+ * (o da Terra, se ligado).
+ *
+ * @param {{dipolos: Array<{x:number,y:number,mx:number,my:number}>,
+ *          polos?: Array<{x:number,y:number,q:number}>,
+ *          uniforme?: {bx:number, by:number}}} fontes
+ * @param {number} x posição em metros
+ * @param {number} y posição em metros
+ * @returns {{bx:number, by:number}} em tesla
+ */
+export function campoTotal(fontes, x, y) {
+  const saida = {
+    bx: fontes.uniforme ? fontes.uniforme.bx : 0,
+    by: fontes.uniforme ? fontes.uniforme.by : 0,
+  };
+  const ds = fontes.dipolos;
+  for (let i = 0; i < ds.length; i++) somarDipolo(ds[i], x, y, saida);
+  const ps = fontes.polos;
+  if (ps) for (let i = 0; i < ps.length; i++) somarPolo(ps[i], x, y, saida);
+  return saida;
+}
+
 /** Módulo de um vetor campo. */
 export function modulo({ bx, by }) {
   return Math.hypot(bx, by);

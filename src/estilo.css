@@ -222,7 +222,8 @@ a.cartao:focus-visible {
   cursor: pointer;
 }
 
-.botao[aria-pressed='true'] {
+/* botões de ligar/desligar: branco = desligado, azul = ligado */
+.botao[aria-pressed='false'] {
   background: #fff;
   color: var(--azul);
 }
@@ -232,25 +233,136 @@ a.cartao:focus-visible {
   color: var(--azul);
 }
 
-.controle-forca {
+.controle-deslizante {
   display: flex;
   align-items: center;
   gap: 8px;
   font-weight: 600;
 }
 
-.controle-forca span {
+.controle-deslizante span {
   white-space: nowrap;
 }
 
-.controle-forca input {
+.controle-deslizante input {
   width: 120px;
   accent-color: var(--destaque);
 }
 
-.controle-forca output {
-  min-width: 6.5em;
+.controle-deslizante output {
+  min-width: 5em;
   font-variant-numeric: tabular-nums;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.botao.pequeno {
+  min-height: 40px;
+  padding: 6px 10px;
+}
+
+.botao.perigo {
+  background: #fff;
+  color: #a4161a;
+  border-color: #a4161a;
+}
+
+.grupo-adicionar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-right: 6px;
+  border-right: 1px solid #ddd6c7;
+}
+
+.rotulo-grupo {
+  font-weight: 600;
+}
+
+.curto {
+  display: none;
+}
+
+/* Ícones pequenos dos tipos de ímã, feitos só com CSS */
+.icone-ima {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+.icone-ima.barra {
+  width: 22px;
+  height: 8px;
+  background: linear-gradient(90deg, #1f4e8c 50%, #c62828 50%);
+}
+
+.icone-ima.disco {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #1f4e8c 50%, #c62828 50%);
+}
+
+.icone-ima.ferradura {
+  width: 16px;
+  height: 14px;
+  border: 4px solid;
+  border-color: #c62828 #c62828 #1f4e8c #1f4e8c;
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+  box-sizing: border-box;
+}
+
+/* Painel com os controles do ímã selecionado, sobre a área da simulação */
+.painel-ima {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  max-width: calc(100% - 16px);
+  background: rgba(255, 255, 255, 0.96);
+  border: 2px solid var(--destaque);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.painel-ima[hidden],
+.controle-terra[hidden] {
+  display: none;
+}
+
+.painel-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fechar {
+  min-width: 36px;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.painel-botoes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.painel-ima .controle-deslizante input {
+  width: 110px;
 }
 
 .leitura {
@@ -274,11 +386,44 @@ a.cartao:focus-visible {
   .longo {
     display: none;
   }
-  .controle-forca {
+  .controles > .controle-deslizante {
     flex-basis: 100%;
   }
-  .controle-forca input {
+  .controles > .controle-deslizante input {
     flex: 1;
+  }
+  .curto {
+    display: inline;
+  }
+  .barra-topo {
+    padding: 4px 12px;
+  }
+  .icone-ima {
+    margin-right: 0;
+  }
+  /* painel do ímã: largura toda, em duas linhas baixas */
+  .painel-ima {
+    top: 4px;
+    left: 4px;
+    right: 4px;
+    max-width: none;
+    gap: 2px;
+    padding: 4px 8px;
+  }
+  .painel-topo {
+    font-size: 0.9rem;
+  }
+  .painel-botoes .botao.pequeno {
+    min-height: 36px;
+    min-width: 40px;
+  }
+  .painel-ima .controle-deslizante input {
+    width: auto;
+    flex: 1;
+    min-width: 60px;
+  }
+  .fechar {
+    min-height: 28px;
   }
   /* no celular o valor já aparece junto ao sensor, na tela */
   .leitura {
