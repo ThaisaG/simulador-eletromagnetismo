@@ -44,6 +44,15 @@ import {
   sobreAFonte,
 } from './fontes.js';
 import { calcularLinhas } from './linhas.js';
+import {
+  PERGUNTA_INTERACAO,
+  RESPOSTA_INTERACAO,
+  calcularForcas,
+  centroDeMassa,
+  ehImaMovel,
+  mensagemDoPar,
+  passoMesa,
+} from './interacao.js';
 import { emRepouso, passoAgulha, precisaAvisoSemTerra } from './agulha.js';
 import { comprimentoRegua } from './regua.js';
 import { EIXOS_VISOR, UNIDADES, formatarCampo, lerCsv, medirAoLongoDaLinha } from './medidas.js';
@@ -55,7 +64,9 @@ import {
   SONDA_PX,
   REGUA_PX,
   desenharAlca,
+  desenharAlfinete,
   desenharAvisoBussola,
+  desenharForcaIma,
   desenharBussola,
   desenharBussolaAvulsa,
   desenharFioSonda,
@@ -101,6 +112,28 @@ const formatoMomento = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1
 const DURACAO_AFASTAR = 0.45;
 const DURACAO_JUNTAR = 0.8;
 const MEDIDAS_CORRENTES = { FIO, ESPIRA, SOLENOIDE };
+/** Força (N) a partir da qual um par de ímãs ganha a mensagem "se atraem"/"se repelem". */
+const FORCA_DO_AVISO = 0.005;
+/** Texto da janela "Pergunta para pensar". */
+const TEXTO_PERGUNTA = `
+<h2 id="titulo-info">Pergunta para pensar</h2>
+<p>${PERGUNTA_INTERACAO}</p>
+<p>Experimente: com a interação ligada, arraste um ímã para perto de outro, com o polo norte virado para o polo norte do outro, e solte. Use a <strong>câmera lenta</strong> para ver melhor.</p>
+<details class="resposta">
+  <summary>Ver a resposta</summary>
+  <p>${RESPOSTA_INTERACAO}</p>
+</details>
+<h3>Como o simulador calcula</h3>
+<p>Os ímãs estão sobre uma mesa lisa, vista de cima. Cada ímã sente o campo de todas as outras fontes (outros ímãs, pedaços, fios, espiras e solenoides):</p>
+<ul>
+  <li><strong>torque</strong> τ = m × B: o ímã gira para alinhar o polo norte com o campo;</li>
+  <li><strong>força</strong> F = ∇(m · B), calculada numericamente: polos opostos se atraem, polos iguais se repelem;</li>
+  <li>a força de A sobre B é igual e oposta à de B sobre A (3ª lei de Newton).</li>
+</ul>
+<p>Para o cálculo da força, cada ímã é dividido em pequenos ímãs de cerca de 1 cm. Bem perto, a fórmula do dipolo cresceria sem limite; por isso o campo de cada pedacinho é "suavizado" a menos de meio centímetro. Os ímãs têm massa, a mesa tem um pouco de atrito, e eles não se atravessam: quando se tocam, ficam encostados.</p>
+<p>O campo da Terra é fraco demais para mover um ímã sobre a mesa, então ele não entra nesse cálculo (as bússolas continuam sentindo a Terra).</p>
+<p>As setas roxas mostram a força magnética sobre cada ímã, em newtons, e o pequeno arco mostra para que lado o torque tende a girá-lo.</p>
+`;
 
 const ICONES = {
   barra: '<span class="icone-ima barra" aria-hidden="true"></span>',
@@ -154,6 +187,13 @@ export function montarCampoMagnetico(raiz) {
       <div class="area-canvas">
         <canvas class="canvas-principal" tabindex="0"
           aria-label="Área da simulação com ímãs, correntes, bússolas e gaussímetros que medem o campo magnético. Com o teclado: setas movem o objeto selecionado, Q e E giram, Delete remove."></canvas>
+        <div class="barra-mesa" role="group" aria-label="Interação entre ímãs">
+          <button type="button" class="botao pequeno" data-acao="interacao" aria-pressed="true" title="Os ímãs se empurram, se puxam e giram uns aos outros, como sobre uma mesa lisa">🧲<span class="longo"> Interação entre ímãs:</span> <span data-saida="interacao">ligada</span></button>
+          <button type="button" class="botao pequeno secundario" data-acao="pausar" aria-pressed="false"><span data-saida="pausar">⏸<span class="longo"> Pausar</span></span></button>
+          <button type="button" class="botao pequeno secundario" data-acao="camara-lenta" aria-pressed="false" aria-label="Câmera lenta">🐢<span class="longo"> Câmera lenta</span></button>
+          <button type="button" class="botao pequeno secundario" data-acao="forcas" aria-pressed="true" aria-label="Setas de força">➚<span class="longo"> Forças</span></button>
+          <button type="button" class="botao pequeno secundario" data-acao="pergunta" aria-label="Pergunta para pensar">❓</button>
+        </div>
         <div class="painel-ima" hidden role="group" aria-labelledby="nome-ima">
           <div class="painel-topo">
             <strong id="nome-ima">Ímã</strong>
@@ -177,6 +217,7 @@ export function montarCampoMagnetico(raiz) {
               .join('')}
           </div>
           <div class="acoes-barra" data-para="quebrar">
+            <button type="button" class="botao pequeno secundario" data-acao="fixar" aria-pressed="false" title="Segura o ímã no lugar enquanto os outros se movem">📌<span> Fixar</span></button>
             <button type="button" class="botao pequeno" data-para="juntar" data-acao="juntar">🧲<span> Juntar</span></button>
             <button type="button" class="botao pequeno secundario" data-acao="ver-dentro" aria-pressed="false">🔍<span> Ver por dentro</span></button>
           </div>
@@ -331,6 +372,8 @@ export function montarCampoMagnetico(raiz) {
   const botoesUnidade = raiz.querySelectorAll('[data-acao="unidade"]');
   const botoesEixos = raiz.querySelectorAll('[data-acao="eixos"]');
   const notaEixos = $('[data-saida="nota-eixos"]');
+  const barraMesa = $('.barra-mesa');
+  const textoInfo = $('.janela-info .texto-info');
   let grafico = null; // painel do gráfico (criado mais abaixo)
 
   // ---- Estado (posições em metros, origem no centro do canvas) ----
@@ -353,6 +396,10 @@ export function montarCampoMagnetico(raiz) {
     calculoId: null, // gaussímetro do painel "Como é calculado?" (ou null)
     vetores: false, // diagrama de vetores na ponta das sondas
     vetoresJaLigado: false, // o painel liga o diagrama na primeira vez que abre
+    interacao: true, // os ímãs se movem empurrados pelas forças magnéticas
+    pausado: false,
+    camaraLenta: false,
+    mostrarForcas: true, // setas de força e arcos de torque nos ímãs
   });
   let estado = estadoInicial();
 
@@ -369,6 +416,15 @@ export function montarCampoMagnetico(raiz) {
   let ferramentaLinha = false; // esperando o arraste que traça a linha de medida
   let transicao = null; // pedaços de ímã se movendo sozinhos (quebrar, juntar)
   let previaCorte = null; // corte cuja linha tracejada aparece sobre o ímã
+  // Interação entre ímãs (mesa lisa)
+  const movimento = new Map(); // id do ímã → { vx, vy, w }
+  let mesaRodando = false;
+  let ultimoPassoMesa = 0;
+  let quietoDesde = 0;
+  let forcasAtuais = null; // forças e torques calculados (cache)
+  const paresAvisados = new Map(); // par de ímãs → 'atrai' | 'repele'
+  let ultimoAvisoPar = 0;
+  let relogioAviso = 0;
   // Camada fixa: tudo o que não muda enquanto só as agulhas se mexem
   // (fundo, linhas, grade, ímãs, régua). É redesenhada só quando algo muda.
   const camadaFixa = document.createElement('canvas');
@@ -403,9 +459,15 @@ export function montarCampoMagnetico(raiz) {
 
   /** Algo nos ímãs ou na Terra mudou: o campo precisa ser recalculado. */
   function campoMudou() {
+    invalidarCampo();
+    acordarMesa();
+  }
+
+  function invalidarCampo() {
     fontes = null;
     separadasMedida = null;
     linhas = null;
+    forcasAtuais = null;
     grafico?.linhaMudou();
   }
 
@@ -660,7 +722,7 @@ export function montarCampoMagnetico(raiz) {
     ctx.fillRect(0, 0, largura, altura);
 
     if (estado.mostrarLinhas) {
-      const adiar = (arrasto?.mudaCampo || transicao) && tempoLinhas > TEMPO_MAX_LINHAS;
+      const adiar = (arrasto?.mudaCampo || transicao || mesaRodando) && tempoLinhas > TEMPO_MAX_LINHAS;
       if (!linhas && !adiar) {
         const t0 = performance.now();
         linhas = calcularLinhas(estado.imas, montarFontes(estado.imas, terraAtual(), true), vista(), escala);
@@ -676,6 +738,7 @@ export function montarCampoMagnetico(raiz) {
       if (ehCorrente(ima.tipo)) desenharCorrente(ctx, ima, centro, escala, ima === sel, MEDIDAS_CORRENTES);
       else desenharIma(ctx, ima, centro, escala, ima === sel, { verDentro: estado.verDentro });
     }
+    desenharForcasDosImas();
     if (sel && previaCorte && !transicao && cortesDoIma(sel).includes(previaCorte)) {
       desenharLinhaDoCorte(ctx, sel, paraTela(sel.x, sel.y), escala, previaCorte);
     }
@@ -696,7 +759,7 @@ export function montarCampoMagnetico(raiz) {
     }
     if (estado.terra.ligado) {
       // no canto de cima; se o painel do ímã cobrir esse canto, logo abaixo dele
-      let y = 40;
+      let y = barraMesa.offsetHeight + 48;
       if (!painelIma.hidden) {
         const painel = painelIma.getBoundingClientRect();
         const area = canvas.getBoundingClientRect();
@@ -982,6 +1045,7 @@ export function montarCampoMagnetico(raiz) {
         entradaCorrente.value = String(ima.corrente);
         mostrarValoresCorrente(ima);
       } else {
+        $('[data-acao="fixar"]').setAttribute('aria-pressed', String(!!ima.fixo));
         entradaForca.value = String(ima.momento);
         saidaForca.textContent = `${formatoMomento.format(ima.momento)} A·m²`;
         atualizarBotaoQuebrar(ima);
@@ -1124,6 +1188,123 @@ export function montarCampoMagnetico(raiz) {
     );
   }
 
+  // ---- Interação entre ímãs (mesa lisa vista de cima) ----
+  /** Campo das fontes de corrente (fixas), ou null se não há nenhuma. */
+  function campoDasCorrentes() {
+    const correntes = estado.imas.filter((o) => ehCorrente(o.tipo));
+    if (!correntes.length) return null;
+    const f = montarFontes(correntes);
+    return (x, y) => campoTotal(f, x, y);
+  }
+
+  /** Forças e torques de agora (calculados de novo se algo mudou). */
+  function forcasDeAgora() {
+    forcasAtuais ??= calcularForcas(estado.imas, campoDasCorrentes());
+    return forcasAtuais;
+  }
+
+  /** Ímãs que não se movem: fixados, ou na mão de quem arrasta. */
+  function imasPresos() {
+    const presos = new Set(estado.imas.filter((i) => i.fixo));
+    if (arrasto?.ima) presos.add(arrasto.ima);
+    return presos;
+  }
+
+  /** Começa (ou continua) a simulação da mesa, se ela estiver ligada. */
+  function acordarMesa() {
+    quietoDesde = 0;
+    if (mesaRodando || desmontado || !estado.interacao || estado.pausado) return;
+    if (estado.imas.filter(ehImaMovel).length === 0) return;
+    mesaRodando = true;
+    ultimoPassoMesa = performance.now();
+    requestAnimationFrame(quadroMesa);
+  }
+
+  function quadroMesa(agora) {
+    if (desmontado || !estado.interacao || estado.pausado) {
+      mesaRodando = false;
+      pedirDesenho();
+      return;
+    }
+    // limita o passo (por exemplo, ao voltar de outra aba do navegador)
+    const dt = Math.min(0.05, Math.max(0, (agora - ultimoPassoMesa) / 1000)) * (estado.camaraLenta ? 0.2 : 1);
+    ultimoPassoMesa = agora;
+    if (transicao) {
+      // pedaços de ímã se movendo sozinhos (quebrar, juntar): espera
+      requestAnimationFrame(quadroMesa);
+      return;
+    }
+    const v = vista();
+    const r = passoMesa(estado.imas, movimento, dt, {
+      presos: imasPresos(),
+      campoExterno: campoDasCorrentes(),
+      limites: v,
+    });
+    invalidarCampo();
+    forcasAtuais = r.forcas;
+    avisarPares(r.forcas.pares, agora);
+    camadaValida = false;
+    if (!animando) desenhar();
+    // tudo parado por um instante (e ninguém arrastando): a simulação dorme
+    if (!r.movendo && !arrasto) {
+      quietoDesde ||= agora;
+      if (agora - quietoDesde > 300) {
+        mesaRodando = false;
+        pedirDesenho();
+        return;
+      }
+    } else quietoDesde = 0;
+    requestAnimationFrame(quadroMesa);
+  }
+
+  /** "Polos opostos se atraem" / "Polos iguais se repelem", uma vez por par. */
+  function avisarPares(pares, agora) {
+    let melhor = null;
+    for (const par of pares) {
+      const chave = `${par.a.id}-${par.b.id}`;
+      const f = Math.hypot(par.fx, par.fy);
+      if (f < FORCA_DO_AVISO / 2) paresAvisados.delete(chave); // se afastaram: pode avisar de novo
+      if (f < FORCA_DO_AVISO || (par.a.fixo && par.b.fixo)) continue;
+      const tipo = par.radial > 0 ? 'repele' : 'atrai';
+      if (paresAvisados.get(chave) === tipo) continue;
+      if (!melhor || f > melhor.f) melhor = { par, chave, tipo, f };
+    }
+    if (!melhor || agora - ultimoAvisoPar < 2000) return;
+    // não cobre outro aviso (o do corte, o dos domínios)
+    if (!avisoIma.hidden && avisoIma.dataset.tipo !== 'interacao') return;
+    paresAvisados.set(melhor.chave, melhor.tipo);
+    ultimoAvisoPar = agora;
+    mostrarAviso(mensagemDoPar(melhor.par), 'interacao');
+    clearTimeout(relogioAviso);
+    relogioAviso = setTimeout(() => {
+      if (avisoIma.dataset.tipo === 'interacao') esconderAviso();
+    }, 3500);
+  }
+
+  /** Setas de força, arcos de torque e alfinetes dos ímãs fixados. */
+  function desenharForcasDosImas() {
+    const mostrar = estado.interacao && estado.mostrarForcas && !transicao;
+    const forcas = mostrar ? forcasDeAgora().porIma : null;
+    for (const ima of estado.imas) {
+      if (!ehImaMovel(ima)) continue;
+      const c = centroDeMassa(ima);
+      const p = paraTela(c.x, c.y);
+      if (forcas?.has(ima)) {
+        const f = forcas.get(ima);
+        desenharForcaIma(ctx, p, f.fx, f.fy, f.tau);
+      }
+      if (ima.fixo) desenharAlfinete(ctx, p);
+    }
+  }
+
+  function alternarFixar() {
+    const ima = selecionado();
+    if (!ima || !ehImaMovel(ima)) return;
+    ima.fixo = !ima.fixo;
+    movimento.delete(ima.id);
+    acordarMesa();
+  }
+
   function alternarVerDentro() {
     estado.verDentro = !estado.verDentro;
     if (estado.verDentro) mostrarAviso(TEXTO_DOMINIOS, 'dominios');
@@ -1260,7 +1441,7 @@ export function montarCampoMagnetico(raiz) {
       if (alvo.tipo === 'info' || alvo.tipo === 'unidade' || alvo.tipo === 'eixos') {
         // botões desenhados no mostrador: agem na hora, sem arrastar
         selecionar({ tipo: 'gaussimetro', id: alvo.gaussimetro.id });
-        if (alvo.tipo === 'info') abrirInfo();
+        if (alvo.tipo === 'info') abrirInfo(TEXTO_GAUSSIMETRO);
         else if (alvo.tipo === 'eixos') mudarEixos(alvo.gaussimetro, alvo.gaussimetro.eixos === 'sonda' ? 'tela' : 'sonda');
         else mudarUnidade(alvo.gaussimetro, alvo.unidade);
         ev.preventDefault();
@@ -1377,6 +1558,7 @@ export function montarCampoMagnetico(raiz) {
     }
     arrasto = null;
     canvas.classList.remove('arrastando');
+    acordarMesa(); // o ímã solto passa a sofrer as forças
     pedirDesenho(); // recalcula as linhas, se foram adiadas
   }
 
@@ -1446,6 +1628,18 @@ export function montarCampoMagnetico(raiz) {
     marcar('regua', regua.visivel);
     marcar('grafico', grafico.visivel);
     marcar('ver-dentro', estado.verDentro);
+    marcar('interacao', estado.interacao);
+    marcar('pausar', estado.pausado);
+    marcar('camara-lenta', estado.camaraLenta);
+    marcar('forcas', estado.mostrarForcas);
+    $('[data-saida="interacao"]').textContent = estado.interacao ? 'ligada' : 'desligada';
+    $('[data-saida="pausar"]').innerHTML = estado.pausado
+      ? '▶<span class="longo"> Continuar</span>'
+      : '⏸<span class="longo"> Pausar</span>';
+    $('[data-acao="pausar"]').setAttribute('aria-label', estado.pausado ? 'Continuar' : 'Pausar');
+    for (const acao of ['pausar', 'camara-lenta', 'forcas']) $(`[data-acao="${acao}"]`).disabled = !estado.interacao;
+    const sel = selecionado();
+    if (sel) marcar('fixar', !!sel.fixo);
     for (const b of raiz.querySelectorAll('[data-acao="vetores"]')) b.setAttribute('aria-pressed', String(estado.vetores));
     marcar('incluir-terra', estado.incluirTerra && terra.ligado);
     $('[data-acao="incluir-terra"]').disabled = !terra.ligado;
@@ -1534,7 +1728,7 @@ export function montarCampoMagnetico(raiz) {
     } else if (acao === 'eixos') {
       const g = gaussimetroSelecionado();
       if (g) mudarEixos(g, botao.dataset.eixos);
-    } else if (acao === 'info-gaussimetro') abrirInfo();
+    } else if (acao === 'info-gaussimetro') abrirInfo(TEXTO_GAUSSIMETRO);
     else if (acao === 'fechar-info') fecharInfo();
     else if (acao === 'calculo') {
       const g = gaussimetroSelecionado();
@@ -1586,6 +1780,19 @@ export function montarCampoMagnetico(raiz) {
     else if (acao === 'quebrar') quebrarSelecionado(botao.dataset.corte);
     else if (acao === 'juntar') juntarSelecionado();
     else if (acao === 'ver-dentro') alternarVerDentro();
+    else if (acao === 'fixar') alternarFixar();
+    else if (acao === 'interacao') {
+      estado.interacao = !estado.interacao;
+      movimento.clear();
+      paresAvisados.clear();
+      if (avisoIma.dataset.tipo === 'interacao') esconderAviso();
+      campoMudou();
+    } else if (acao === 'pausar') {
+      estado.pausado = !estado.pausado;
+      acordarMesa();
+    } else if (acao === 'camara-lenta') estado.camaraLenta = !estado.camaraLenta;
+    else if (acao === 'forcas') estado.mostrarForcas = !estado.mostrarForcas;
+    else if (acao === 'pergunta') abrirInfo(TEXTO_PERGUNTA);
     else if (acao === 'fechar-aviso') esconderAviso();
     else if (acao === 'desselecionar') selecionar(null);
     else if (acao === 'reiniciar') {
@@ -1594,6 +1801,8 @@ export function montarCampoMagnetico(raiz) {
       transicao = null;
       esconderAviso();
       estado = estadoInicial();
+      movimento.clear();
+      paresAvisados.clear();
       fecharCalculo();
       grafico.zerar();
       selecionar(null);
@@ -1824,9 +2033,10 @@ export function montarCampoMagnetico(raiz) {
   }
 
   let focoAntesDaInfo = null;
-  function abrirInfo() {
+  function abrirInfo(html) {
     if (janelaInfo.open) return;
     fecharMenus();
+    textoInfo.innerHTML = html;
     focoAntesDaInfo = document.activeElement;
     if (janelaInfo.showModal) janelaInfo.showModal();
     else janelaInfo.setAttribute('open', ''); // navegadores antigos

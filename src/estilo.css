@@ -593,6 +593,62 @@ a.item-menu {
   font-size: 0.9rem;
 }
 
+/* Interação entre ímãs: controles no canto de cima da área da simulação */
+.barra-mesa {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: calc(100% - 16px);
+}
+
+.barra-mesa .botao.pequeno {
+  min-height: 32px;
+  padding: 2px 8px;
+  font-size: 0.85rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.barra-mesa .botao.secundario {
+  background: #fff;
+}
+
+.barra-mesa .botao[aria-pressed='true'] {
+  background: #7b1fa2;
+  border-color: #7b1fa2;
+  color: #fff;
+}
+
+.barra-mesa .botao[data-acao='interacao'][aria-pressed='false'] {
+  background: #fff;
+  color: #555;
+  border-color: #999;
+}
+
+.barra-mesa .botao[data-acao='pausar'][aria-pressed='true'] {
+  background: #f9a825;
+  border-color: #f9a825;
+  color: #1d1d1d;
+}
+
+.janela-info details.resposta {
+  margin: 0.8em 0;
+  padding: 0.5em 0.8em;
+  border: 1px solid #ce93d8;
+  border-radius: 8px;
+  background: #f8f0fb;
+}
+
+.janela-info details.resposta summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #6a1b9a;
+}
+
 /* Quebrar o ímã: botões do painel e aviso */
 .acoes-barra {
   display: flex;

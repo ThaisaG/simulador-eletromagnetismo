@@ -1156,3 +1156,93 @@ export function desenharVetoresSonda(ctx, p, parcelas, total, corTotal, comprime
   vetor(ctx, p, fim(total, p), corTotal, 5);
   ctx.restore();
 }
+
+/** Cor das setas de força e do torque (roxo). */
+export const COR_FORCA = '#7b1fa2';
+const formatoNewton = new Intl.NumberFormat('pt-BR', { maximumSignificantDigits: 2 });
+
+/** Texto de uma força em newtons ("0,012 N"). */
+export function textoNewton(f) {
+  return `${formatoNewton.format(f)} N`;
+}
+
+/**
+ * Seta da força magnética sobre um ímã (roxa, a partir do centro de
+ * massa `p`, em pixels), com o valor em newtons, e um pequeno arco do
+ * torque (o sentido em que ele tende a girar o ímã). O comprimento da
+ * seta cresce com o logaritmo da força: dá para ver forças de 0,0001 N a
+ * 1 N na mesma tela.
+ */
+export function desenharForcaIma(ctx, p, fx, fy, tau) {
+  ctx.save();
+  ctx.strokeStyle = COR_FORCA;
+  ctx.fillStyle = COR_FORCA;
+  ctx.lineCap = 'round';
+  const F = Math.hypot(fx, fy);
+  if (F >= 1e-4) {
+    const L = Math.max(14, Math.min(100, 22 * Math.log10(F / 1e-4) + 14));
+    const ux = fx / F;
+    const uy = fy / F;
+    const fim = { x: p.x + ux * L, y: p.y + uy * L };
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(fim.x, fim.y);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = COR_FORCA;
+    ctx.stroke();
+    desenharSeta(ctx, fim, { x: fim.x + ux, y: fim.y + uy }, 10);
+    // o valor, depois da ponta
+    const texto = textoNewton(F);
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = ux >= 0 ? 'left' : 'right';
+    ctx.textBaseline = 'middle';
+    const tx = fim.x + ux * 8 + (ux >= 0 ? 2 : -2);
+    const ty = fim.y + uy * 10;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffffff';
+    ctx.strokeText(texto, tx, ty);
+    ctx.fillText(texto, tx, ty);
+  }
+  if (Math.abs(tau) >= 1e-6) {
+    // arco: maior para torques maiores; no sentido do giro
+    const r = 15;
+    const abertura = Math.min(1.5 * Math.PI, 0.3 * Math.PI + 0.3 * Math.PI * Math.log10(Math.abs(tau) / 1e-6));
+    const a0 = -Math.PI / 2 - (Math.sign(tau) * abertura) / 2;
+    const a1 = a0 + Math.sign(tau) * abertura;
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = COR_FORCA;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, a0, a1, tau < 0);
+    ctx.stroke();
+    // ponta da seta no fim do arco, tangente ao giro
+    const fim = { x: p.x + r * Math.cos(a1), y: p.y + r * Math.sin(a1) };
+    const s = Math.sign(tau);
+    const tang = { x: -Math.sin(a1) * s, y: Math.cos(a1) * s };
+    desenharSeta(ctx, fim, { x: fim.x + tang.x, y: fim.y + tang.y }, 7);
+  }
+  ctx.restore();
+}
+
+/** Alfinete sobre um ímã fixado. */
+export function desenharAlfinete(ctx, p) {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.strokeStyle = '#424242';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(5, -9);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(6.5, -12, 5, 0, Math.PI * 2);
+  ctx.fillStyle = '#e53935';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  ctx.restore();
+}
