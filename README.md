@@ -67,6 +67,30 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
     lugar original, formando outra vez o ímã inteiro (o pedaço selecionado fica
     parado). Se algum pedaço foi removido, os que sobraram se encaixam; pedaços
     de barra cortados só atravessando os polos viram uma barra menor.
+- **Interação entre ímãs** (mesa lisa vista de cima): cada ímã (ou pedaço) sente
+  a força e o torque de todas as outras fontes — ímãs, pedaços, espiras,
+  solenoides e fios. Os ímãs se atraem ou se repelem, giram, deslizam com atrito
+  até parar e, ao encostar, grudam ou param sem atravessar um ao outro. Polos
+  opostos se atraem e polos iguais se repelem (aparece uma mensagem curta).
+  Pedaços cortados atravessando os polos voltam a se atrair; cortados ao longo
+  dos polos se afastam. A Terra não gira os ímãs (só as bússolas).
+  - **Interação entre ímãs: ligada / desligada** (começa ligada).
+  - **📌 Fixar** (no painel do ímã): prende o ímã na mesa com um alfinete. O ímã
+    que está sendo arrastado fica preso na mão e fica livre ao ser solto.
+  - **⏸ Pausar** e **🐢 Câmera lenta** (5 vezes mais devagar).
+  - **Forças**: mostra ou esconde as setas roxas da força em cada ímã (com o valor
+    em newtons) e um pequeno arco indicando o torque.
+  - **❓ Pergunta para pensar**: "Se você soltar um ímã perto de outro, com o polo
+    norte virado para o polo norte do outro, o que acontece primeiro: ele se
+    afasta ou ele gira?", com a resposta.
+
+  Como é calculado: cada ímã é dividido em pequenos dipolos (cerca de 1 cm). A
+  energia de cada par é U = −m·B; a força é F = ∇(m·B), calculada numericamente,
+  e o torque τ = m × B. Como a energia do par é simétrica, as forças obedecem à
+  3ª lei de Newton (F_AB = −F_BA). Bem de perto, o campo de cada dipolo é
+  suavizado para a força não explodir no contato. Cada ímã tem massa
+  proporcional ao tamanho, atrito com a mesa e amortecimento; os contatos são
+  resolvidos por impulsos, com atrito entre os ímãs.
 - **Materiais no campo magnético**: em **Adicionar → Materiais** (ou em
   **Aplicações → 🧪 Materiais no campo magnético**) abre uma cena com um
   **eletroímã** de corrente ajustável (0 a 10 A, começa em 2 A) e pequenas
@@ -494,6 +518,15 @@ outras coisas:
   inteira; dá para quebrar até pedaços de 1 cm; juntar encaixa os pedaços na
   ordem original e devolve o ímã inteiro; e os domínios de cada pedaço são os
   mesmos que ele tinha antes de quebrar;
+- a **interação entre ímãs** (`interacao.test.js`): dipolos coaxiais com polos
+  opostos frente a frente se atraem e com polos iguais se repelem (força
+  6K/r⁴); F_AB = −F_BA e a soma das forças e dos torques de todos os tipos de
+  ímã é zero; longe, a força entre barras é a de dois dipolos e, no contato, é
+  finita; um ímã livre num campo uniforme gira até alinhar e não se desloca;
+  duas barras se aproximam, encostam sem se atravessar e se alinham; ímã fixado
+  não se move e ímãs distantes ficam parados pelo atrito; pedaços cortados
+  atravessando os polos voltam a se atrair e ao longo dos polos se afastam; um
+  fio age sobre o ímã sem se mover; a Terra não entra na interação;
 - a **ressonância magnética** (`ressonancia.test.js`): a frequência de Larmor
   (1,5 T → cerca de 63,9 MHz; 3 T → cerca de 127,7 MHz) é proporcional ao campo;
   a condição de ressonância (tolerância de 0,5%) aceita a frequência certa e recusa
@@ -544,6 +577,7 @@ src/modulos/campo-magnetico/       módulo Campo Magnético
   agulha.js                        movimento da agulha da bússola avulsa
   medidas.js                       gaussímetro (leitura e unidades), medida ao longo da linha e CSV
   quebrar.js                       quebrar os ímãs (dois cortes), juntar os pedaços e domínios magnéticos
+  interacao.js                     interação entre ímãs: forças, torques, movimento na mesa e contatos
   info-gaussimetro.js              texto da janela "Mais informações" do gaussímetro
   calculo.js                       "Como é calculado?": campo fonte por fonte, soma e textos do passo a passo
   textos-calculo.js                fórmulas das abas Básico e Avançado
