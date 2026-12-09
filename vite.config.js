@@ -14,10 +14,10 @@ export default defineConfig({
       // os ícones e o manifesto já entram pelo globPatterns abaixo
       includeManifestIcons: false,
       manifest: {
-        name: 'Simulador de Eletromagnetismo',
-        short_name: 'Eletromagnetismo',
+        name: 'Laboratório de Magnetismo',
+        short_name: 'Magnetismo',
         description:
-          'Simulador web aberto para o ensino de Eletromagnetismo no Ensino Médio.',
+          'Experimentos virtuais para explorar ímãs, correntes e campos magnéticos.',
         lang: 'pt-BR',
         theme_color: '#b3541e',
         background_color: '#f3efe6',

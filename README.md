@@ -1,10 +1,55 @@
-# Simulador de Eletromagnetismo
+# Laboratório de Magnetismo
+
+Experimentos virtuais para explorar ímãs, correntes e campos magnéticos.
 
 Simulador web aberto para o ensino de Eletromagnetismo no Ensino Médio em escolas
 públicas de Mossoró/RN – Projeto de pós-doutorado **FAPERN / PROFIS-UFERSA**.
 
 O simulador funciona no navegador do celular ou do computador, **não precisa de
 instalação** e, depois de aberto uma vez, **continua funcionando sem internet**.
+
+## Página inicial
+
+- **Topo**: o título "Laboratório de Magnetismo" (o mesmo da aba do navegador e
+  do app instalado), o subtítulo e, ao fundo, uma animação discreta das linhas
+  de campo de um ímã em barra. É só um desenho SVG com animação CSS, leve no
+  celular; quem pediu para **reduzir movimento** no sistema vê as linhas
+  paradas.
+- **Módulo principal**: um cartão de destaque para o **Campo Magnético**, com o
+  botão **Entrar no laboratório**. Os módulos que ainda não estão prontos
+  (Campo Elétrico e Indução Eletromagnética) ficam numa faixa menor,
+  **Próximos módulos**.
+- **Experimentos**: cada cartão abre o laboratório já montado:
+  - **Ímãs e bússolas**: um ímã em barra, a grade e três bússolas avulsas;
+  - **Quebrar o ímã**: um ímã selecionado, com os botões de corte e os domínios
+    à vista;
+  - **Fio, espira e solenoide**: as três fontes de corrente, com as linhas de
+    campo;
+  - **Gaussímetro**: um ímã e um gaussímetro selecionado;
+  - **Campo da Terra**: sem ímãs, com o campo da Terra ligado e três bússolas;
+  - **Materiais no campo magnético**: abre a cena dos materiais.
+
+  Cada cena começa com um aviso curto do que fazer, e o botão **Reiniciar**
+  volta à cena do cartão. O endereço de cada cena é
+  `#/campo-magnetico?cena=<nome>` (os nomes estão em
+  `src/modulos/campo-magnetico/cenas.js`).
+- **Aplicações**: Ressonância magnética (disponível) e, com a etiqueta
+  "em breve", Motor elétrico, Eletroímã, Alto-falante e Campo da Terra no
+  Nordeste.
+- **Para o professor**: Situações prontas e Roteiros das atividades (em breve).
+- **Rodapé**: "Projeto de pós-doutorado com apoio da FAPERN – PROFIS/UFERSA ·
+  Mossoró/RN", com links para a página **Sobre** e para o código no GitHub.
+- **Página Sobre** (`#/sobre`): objetivo do projeto, autoria, supervisão, apoio
+  da FAPERN, licença MIT, link do repositório e **Como citar** (com um botão
+  para copiar a citação; o DOI aparece como "em breve").
+- **Logotipos**: a página Sobre tem um espaço reservado para os logotipos da
+  FAPERN e da UFERSA. Para usar os arquivos oficiais, coloque-os em
+  `public/logos/` (por exemplo, `public/logos/fapern.svg`) e preencha o campo
+  `arquivo` em `LOGOS`, no arquivo `src/paginas/conteudo.js`. Para o DOI, preencha
+  `DOI` no mesmo arquivo.
+
+No celular, os cartões ficam em uma coluna. Os ícones são desenhos SVG com
+texto alternativo.
 
 ## Módulos
 
@@ -518,6 +563,14 @@ outras coisas:
   inteira; dá para quebrar até pedaços de 1 cm; juntar encaixa os pedaços na
   ordem original e devolve o ímã inteiro; e os domínios de cada pedaço são os
   mesmos que ele tinha antes de quebrar;
+- a **página inicial** (`inicio.test.js`): nome, subtítulo e rodapé; o nome no
+  título da aba e no app instalável; cada cartão de experimento abre uma cena
+  que existe; só as aplicações prontas têm link, e Materiais saiu das
+  aplicações; todo cartão tem ícone com texto alternativo; as linhas de campo
+  do fundo saem do N e chegam ao S (ou saem do desenho), são simétricas, e a
+  animação respeita "reduzir movimento"; cada cena cabe na tela do celular,
+  monta o que promete e uma cena desconhecida não muda nada; a citação tem o
+  DOI "em breve" e há espaço para os logotipos;
 - a **interação entre ímãs** (`interacao.test.js`): dipolos coaxiais com polos
   opostos frente a frente se atraem e com polos iguais se repelem (força
   6K/r⁴); F_AB = −F_BA e a soma das forças e dos torques de todos os tipos de
@@ -565,7 +618,12 @@ index.html                         página principal
 public/                            ícones do aplicativo
 src/main.js                        navegação entre as páginas
 src/estilo.css                     aparência
-src/paginas/inicio.js              página inicial com os módulos
+src/paginas/inicio.js              página inicial (destaque, experimentos, aplicações, professor)
+src/paginas/sobre.js               página Sobre (objetivo, autoria, licença, como citar)
+src/paginas/conteudo.js            textos e listas de cartões, logotipos e citação
+src/paginas/icones.js              ícones SVG dos cartões, com texto alternativo
+src/paginas/fundo-campo.js         linhas de campo animadas no fundo do topo
+src/paginas/rodape.js              rodapé comum
 src/modulos/campo-magnetico/       módulo Campo Magnético
   fisica.js                        cálculo do campo (dipolo, polo, Terra, soma)
   biot-savart.js                   campo das correntes (lei de Biot–Savart)
@@ -577,6 +635,7 @@ src/modulos/campo-magnetico/       módulo Campo Magnético
   agulha.js                        movimento da agulha da bússola avulsa
   medidas.js                       gaussímetro (leitura e unidades), medida ao longo da linha e CSV
   quebrar.js                       quebrar os ímãs (dois cortes), juntar os pedaços e domínios magnéticos
+  cenas.js                         cenas prontas abertas pelos cartões de Experimentos
   interacao.js                     interação entre ímãs: forças, torques, movimento na mesa e contatos
   info-gaussimetro.js              texto da janela "Mais informações" do gaussímetro
   calculo.js                       "Como é calculado?": campo fonte por fonte, soma e textos do passo a passo

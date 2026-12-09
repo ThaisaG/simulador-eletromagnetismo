@@ -86,6 +86,7 @@ import {
 import { COR_TOTAL, medirNaSonda, separarFontes, textosDoCalculo } from './calculo.js';
 import { EIXOS, FORMULAS_AVANCADO, FORMULAS_BASICO } from './textos-calculo.js';
 import { TEXTO_GAUSSIMETRO } from './info-gaussimetro.js';
+import { aplicarCena } from './cenas.js';
 
 /** Largura (em metros) da menor dimensão visível da tela. */
 const LARGURA_VISIVEL = 0.3;
@@ -166,7 +167,12 @@ const ITENS_ADICIONAR = [
 const opcao = (acao, texto) =>
   `<button type="button" class="opcao-menu" data-acao="${acao}" aria-pressed="false"><span class="caixinha" aria-hidden="true"></span>${texto}</button>`;
 
-export function montarCampoMagnetico(raiz) {
+/**
+ * Monta o módulo. `parametros` (URLSearchParams) pode trazer `cena`, uma das
+ * cenas prontas de cenas.js (abertas pelos cartões da página inicial).
+ */
+export function montarCampoMagnetico(raiz, parametros = new URLSearchParams()) {
+  const cena = parametros.get('cena');
   raiz.innerHTML = `
     <section class="simulacao" aria-labelledby="titulo-sim">
       <header class="barra-topo">
@@ -401,7 +407,15 @@ export function montarCampoMagnetico(raiz) {
     camaraLenta: false,
     mostrarForcas: true, // setas de força e arcos de torque nos ímãs
   });
-  let estado = estadoInicial();
+  const idsNovos = { bussola: () => proximoIdBussola++, gaussimetro: () => proximoIdGaussimetro++ };
+  /** Estado do começo: o inicial ou, se veio de um cartão, o da cena pronta. */
+  function estadoDoComeco() {
+    const e = estadoInicial();
+    const { aviso, selecao } = aplicarCena(e, cena, idsNovos);
+    return { estado: e, aviso, selecao };
+  }
+  let comeco = estadoDoComeco();
+  let estado = comeco.estado;
 
   let largura = 0; // pixels CSS
   let altura = 0;
@@ -1800,12 +1814,14 @@ export function montarCampoMagnetico(raiz) {
       ativarFerramentaLinha(false);
       transicao = null;
       esconderAviso();
-      estado = estadoInicial();
+      comeco = estadoDoComeco();
+      estado = comeco.estado;
       movimento.clear();
       paresAvisados.clear();
       fecharCalculo();
       grafico.zerar();
-      selecionar(null);
+      selecionar(comeco.selecao);
+      if (comeco.aviso) mostrarAviso(comeco.aviso, 'cena');
       campoMudou();
     } else return;
     // depois de escolher o que adicionar, o menu se fecha
@@ -2100,6 +2116,10 @@ export function montarCampoMagnetico(raiz) {
   const observador = new ResizeObserver(() => redimensionar());
   observador.observe(canvas.parentElement);
   redimensionar();
+  if (comeco.selecao) selecionar(comeco.selecao);
+  if (comeco.aviso) mostrarAviso(comeco.aviso, 'cena');
+  atualizarControles();
+  pedirDesenho();
 
   // função de limpeza, chamada ao sair da página
   return () => {
