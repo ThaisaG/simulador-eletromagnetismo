@@ -106,6 +106,7 @@ const ICONES = {
   solenoide: '<span class="icone-corrente solenoide" aria-hidden="true"></span>',
   bussola: '<span class="icone-bussola" aria-hidden="true"></span>',
   gaussimetro: '<span class="icone-gaussimetro" aria-hidden="true"></span>',
+  materiais: '<span class="icone-materiais" aria-hidden="true"><span></span><span></span><span></span></span>',
 };
 
 /** Itens do menu Adicionar. */
@@ -119,6 +120,8 @@ const ITENS_ADICIONAR = [
   })),
   { acao: 'adicionar-bussola', tipo: 'bussola', nome: 'Bússola', rotulo: 'Bússola' },
   { acao: 'adicionar-gaussimetro', tipo: 'gaussimetro', nome: 'Gaussímetro', rotulo: 'Gaussímetro' },
+  // abre a cena "Materiais no campo magnético"
+  { acao: 'abrir-materiais', tipo: 'materiais', nome: 'Materiais', rotulo: 'Materiais (abre a cena Materiais no campo magnético)' },
 ];
 
 /** Botão de ligar/desligar dentro de um menu (aparece com uma caixinha ✓). */
@@ -135,6 +138,7 @@ export function montarCampoMagnetico(raiz) {
           <button type="button" class="botao pequeno secundario" data-menu="aplicacoes" aria-expanded="false" aria-controls="menu-aplicacoes">Aplicações <span aria-hidden="true">▾</span></button>
           <div class="menu-painel menu-abaixo" id="menu-aplicacoes" hidden>
             <a class="item-menu" href="#/campo-magnetico/ressonancia">🧲 Ressonância Magnética</a>
+            <a class="item-menu" href="#/campo-magnetico/materiais">🧪 Materiais no campo magnético</a>
           </div>
         </div>
       </header>
@@ -1436,6 +1440,10 @@ export function montarCampoMagnetico(raiz) {
     if (!botao || botao.closest('.painel-grafico')) return;
     const acao = botao.dataset.acao;
     const doMenuAdicionar = !!botao.closest('#menu-adicionar');
+    if (acao === 'abrir-materiais') {
+      location.hash = '#/campo-magnetico/materiais';
+      return;
+    }
     if (acao === 'adicionar') adicionarIma(botao.dataset.tipo);
     else if (acao === 'adicionar-bussola') adicionarBussola();
     else if (acao === 'adicionar-gaussimetro') adicionarGaussimetro();

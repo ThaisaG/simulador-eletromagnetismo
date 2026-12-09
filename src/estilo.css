@@ -1133,3 +1133,177 @@ button:disabled {
     font-size: 0.92rem;
   }
 }
+
+/* Ícone "Materiais" do menu Adicionar: três bolinhas de materiais diferentes */
+.icone-materiais {
+  display: inline-flex;
+  gap: 2px;
+  align-items: flex-end;
+  height: 22px;
+}
+
+.icone-materiais span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  background: #69737b;
+}
+
+.icone-materiais span:nth-child(2) {
+  background: #c8743d;
+}
+
+.icone-materiais span:nth-child(3) {
+  background: #c9a6d8;
+}
+
+/* ---------- Cena: Materiais no campo magnético ---------- */
+.mt-abas {
+  flex-wrap: wrap;
+}
+
+.mt-abas .aba {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.mt-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mt-campo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.mt-painel select {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid #b9b0a0;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+}
+
+.mt-painel [hidden] {
+  display: none !important;
+}
+
+.mt-aviso {
+  margin: 0;
+  padding: 8px 10px;
+  border: 2px solid #f9a825;
+  border-radius: 10px;
+  background: #fffde7;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.mt-aviso.real {
+  border-color: #90a4ae;
+  background: #eceff1;
+}
+
+.mt-estado {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 4px solid var(--azul);
+  background: #f2f6fb;
+  font-size: 0.92rem;
+}
+
+.mt-amostra {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 2px solid var(--destaque);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.mt-amostra h2,
+.mt-pergunta h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.mt-amostra .controle-deslizante input {
+  flex: 1;
+  min-width: 80px;
+  width: auto;
+}
+
+.mt-amostra .botao[aria-pressed='true'] {
+  background: var(--azul);
+  color: #fff;
+}
+
+.mt-leitura {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #333;
+}
+
+.mt-pergunta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid #e1d3ec;
+  border-radius: 10px;
+  background: #faf5fc;
+}
+
+.mt-pergunta p {
+  margin: 0;
+}
+
+.mt-resposta {
+  font-weight: 600;
+  color: #4a148c;
+}
+
+.mt-explica {
+  padding: 8px 10px;
+  border: 1px solid #ddd6c7;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.mt-explica summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mt-explica h3 {
+  margin: 8px 0 4px;
+  font-size: 0.95rem;
+}
+
+.mt-explica p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.mt-explica .mt-nota {
+  margin-top: 6px;
+  font-style: italic;
+  color: #6d4c41;
+}
+
+.cena-mt canvas.arrastando {
+  cursor: grabbing;
+}
+
+.cena-mt .rm-area > canvas {
+  touch-action: none;
+}

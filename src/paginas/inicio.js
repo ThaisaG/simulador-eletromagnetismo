@@ -10,7 +10,7 @@ const MODULOS = [
   {
     titulo: 'Campo Magnético',
     descricao:
-      'Ímãs (que podem ser quebrados), fio, espira e solenoide, bússolas, gaussímetro com gráficos (µT, mT e G), campo da Terra, régua e a aplicação Ressonância Magnética.',
+      'Ímãs (que podem ser quebrados), fio, espira e solenoide, bússolas, gaussímetro com gráficos (µT, mT e G), campo da Terra, régua e as aplicações Materiais no campo magnético e Ressonância Magnética.',
     icone: '<span class="mini-ima"><span>S</span><span>N</span></span>',
     rota: '#/campo-magnetico',
   },

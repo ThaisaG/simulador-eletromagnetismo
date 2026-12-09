@@ -45,6 +45,31 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
     ainda é um ímã. Um texto explica os domínios.
   - **🧲 Juntar**: aproxima os pedaços do mesmo ímã até se encaixarem de novo, na
     ordem original, formando um só ímã (o pedaço selecionado fica parado).
+- **Materiais no campo magnético**: em **Adicionar → Materiais** (ou em
+  **Aplicações → 🧪 Materiais no campo magnético**) abre uma cena com um
+  **eletroímã** de corrente ajustável (0 a 10 A) e pequenas esferas penduradas
+  como pêndulos: ferro, alumínio, cobre, água, bismuto, grafite pirolítico e um
+  supercondutor. Cada amostra vira um pequeno ímã induzido (m ∝ χ·V·B/μ0, com
+  saturação no ferro) e mostra a **seta da força**; arraste o ponto de
+  apoio para aproximar ou afastar. As linhas de campo se concentram dentro do
+  ferro, quase não mudam no alumínio e no cobre e são expulsas do supercondutor.
+  - **Ferro**: "ferro doce" (perde a magnetização) ou "aço" (fica magnetizado,
+    com botão de desmagnetizar) e controle de temperatura: acima de 770 °C
+    (temperatura de Curie) vira paramagnético.
+  - **Paramagnéticos e diamagnéticos**: o efeito é ampliado 1000× com o aviso
+    "Efeito ampliado para ficar visível: na realidade, é milhares de vezes mais
+    fraco que no ferro."; a opção **Ver o efeito em tamanho real** tira a
+    ampliação.
+  - **🔍 Ver por dentro** em cada amostra: domínios (ferro), átomos que se
+    alinham um pouco (para), órbitas com pequenos ímãs opostos ao campo (dia) e
+    correntes na superfície com B = 0 (supercondutor).
+  - **Comparar todos**: ferro, alumínio, bismuto e supercondutor lado a lado, à
+    mesma distância, com a pergunta para pensar e a resposta.
+  - **Grafite levitando**: uma placa de grafite pirolítico flutua sobre uma grade
+    de ímãs de neodímio (bismuto, cobre e alumínio não flutuam).
+  - **Supercondutor**: abaixo de 92 K expulsa o campo (efeito Meissner) e
+    flutua sobre um ímã de neodímio; aquecido, cai.
+  - **Gaussímetro**: mede o campo dentro e perto das amostras.
 - **Correntes elétricas**: **Fio**, **Espira** e **Solenoide**, no menu
   **Adicionar**, colocam
   na tela fontes de campo feitas de fio com corrente (ímãs e correntes, juntos,
@@ -366,7 +391,13 @@ outras coisas:
   a condição de ressonância (tolerância de 0,5%) aceita a frequência certa e recusa
   as erradas; o pulso na frequência certa deixa os prótons a 90° e fora dela quase
   não age; o tecido A volta antes do B; com o gradiente, cada faixa da fatia
-  ressoa sozinha.
+  ressoa sozinha;
+- os **materiais no campo magnético** (`materiais.test.js`): a força é atrativa
+  (para o ímã) para χ > 0 e repulsiva para χ < 0; o ferro é linear em campo
+  fraco e satura em Ms (nunca passa dela); acima de 770 °C vira paramagnético; o
+  aço fica magnetizado e o ferro doce não; dentro do supercondutor B = 0 e dentro
+  do ferro o campo é cerca de 3× o de fora; o supercondutor levita só abaixo de
+  Tc e só o grafite flutua sobre a grade de neodímio.
 
 ## Tecnologia
 
@@ -405,6 +436,11 @@ src/modulos/ressonancia/           cena Ressonância Magnética (Aplicações)
   textos.js                        textos das etapas e de "Mais informações"
   desenho.js                       desenho do aparelho, prótons, bobina e campo B1
   cena.js                          modos Aula e Livre, controles e animação
+src/modulos/materiais/             cena Materiais no campo magnético
+  fisica.js                        susceptibilidades, magnetização, força, pêndulos e levitação
+  textos.js                        descrições, aviso de ampliação e pergunta para pensar
+  desenho.js                       eletroímã, amostras, setas de força, lupa e levitação
+  cena.js                          abas, controles, arrastes e animação
 tests/                             testes automáticos
 ```
 
