@@ -14,7 +14,7 @@ export default defineConfig({
       // os ícones e o manifesto já entram pelo globPatterns abaixo
       includeManifestIcons: false,
       manifest: {
-        name: 'Simulador de Eletromagnetismo',
+        name: 'Laboratório de Eletromagnetismo',
         short_name: 'Eletromagnetismo',
         description:
           'Simulador web aberto para o ensino de Eletromagnetismo no Ensino Médio.',
