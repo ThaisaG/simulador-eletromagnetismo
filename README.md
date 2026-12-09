@@ -105,16 +105,26 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   haste fina com o **sensor Hall** na ponta). O campo é medido **na ponta da
   sonda** (a bolinha laranja). Arraste a sonda para medir em outro lugar; o
   mostrador fica parado e também pode ser arrastado. O mostrador mostra **Bx**,
-  **By** e **|B|**. Nos eixos da sonda, y aponta ao longo da haste, para a ponta,
-  e x é perpendicular a ela: ao girar a sonda (bolinha na frente da ponta, ↺ e ↻
-  ou Q e E), Bx e By mudam, mas |B| não. Pode haver até 4 gaussímetros
-  (**Adicionar → Gaussímetro**).
+  **By** e **|B|**. Pode haver até 4 gaussímetros (**Adicionar → Gaussímetro**).
+- **Eixos: da tela / da sonda**: escolhe em que eixos o visor mostra Bx e By. A
+  escolha fica no painel do gaussímetro selecionado, ou tocando na faixa de
+  eixos embaixo do visor.
+  - **Da tela** (padrão): x para a direita e y para cima, como nos livros.
+    Girar a sonda não muda o visor.
+  - **Da sonda**: como num sensor real, que mede em relação à própria
+    orientação. y aponta ao longo da haste, para a ponta, e x é perpendicular a
+    ela. Ao girar a sonda (bolinha na frente da ponta, ↺ e ↻ ou Q e E), Bx e By
+    mudam, mas |B| não.
+
+  Pequenos eixos x e y desenhados junto ao visor mostram a convenção em uso e,
+  nos eixos da sonda, giram com ela.
 - **Unidade**: os botões **µT**, **mT** e **G** (gauss), no mostrador (ou no painel
   do gaussímetro selecionado), escolhem a unidade da leitura, dos gráficos e do CSV
   exportado. 1 mT = 1000 µT, **1 G = 100 µT** e **1 T = 10 000 G**.
 - **Mais informações** (ⓘ, no mostrador ou no painel): abre uma janela que explica
   o que é o gaussímetro, como funciona o sensor Hall, por que a posição da sonda
-  importa, as unidades e valores para comparar (campo da Terra, ímã de geladeira,
+  importa, os eixos da tela e da sonda (o sensor mede em relação à própria
+  orientação: girar muda Bx e By, mas não |B|), as unidades e valores para comparar (campo da Terra, ímã de geladeira,
   ímã de neodímio, ressonância magnética).
 - **🧮 Como é calculado?** (no painel do gaussímetro selecionado): abre um painel
   ao lado da cena, que continua respondendo enquanto ele está aberto. O painel
@@ -125,8 +135,9 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
     traz Bx e By somados. Abaixo aparecem |B| = √(Bx² + By²) com os números e a
     direção (ângulo a partir do eixo x, no sentido anti-horário). Os eixos são
     **x para a direita, y para cima**, e a unidade é a do mostrador. Com a sonda
-    girada, o painel mostra também a conversão para os eixos da sonda, que dá
-    exatamente os números do visor. O visor é calculado a partir desse mesmo
+    girada e o visor nos eixos da sonda, o painel mostra também a conversão
+    para esses eixos, que dá exatamente os números do visor. O painel diz qual
+    convenção o visor está usando. O visor é calculado a partir desse mesmo
     total.
   - **➚ Vetores**: na ponta da sonda, uma seta para o campo de cada fonte (na
     cor da tabela) e a seta do campo resultante, mais grossa. As parcelas
@@ -334,11 +345,14 @@ sempre a soma completa.
 **Superposição**: o campo total é a soma vetorial dos campos de todos os ímãs e
 correntes mais o campo da Terra (um campo uniforme, apontando para o norte).
 
-**Gaussímetro**: no referencial da sonda, girada de um ângulo a,
+**Gaussímetro**: nos eixos da tela (padrão), Bx = bx e By = −by: o y da tela do
+computador cresce para baixo, e o visor usa y para cima. Nos eixos da sonda,
+girada de um ângulo a,
 
 Bx = bx · cos a + by · sen a  e  By = bx · sen a − by · cos a
 
-(bx e by são as componentes do campo na tela, no ponto da ponta da sonda). A curva teórica do gráfico
+(bx e by são as componentes do campo na tela, com y para baixo, no ponto da
+ponta da sonda). A curva teórica do gráfico
 B × distância é a de dipolos ideais: B = (μ₀ / 4π) · |3(m·r̂)r̂ − m| / r³, que
 vale μ₀m/(2π r³) no eixo e μ₀m/(4π r³) no equador. O momento m é o do ímã (para a
 ferradura, a soma dos polos) ou N·I·πR² (espira e solenoide). A inclinação na
@@ -397,6 +411,11 @@ outras coisas:
     μ0·N·i/L, ferradura de longe);
   - o total da tabela é a soma das linhas e é igual ao que o visor mostra, em
     todas as unidades e com a sonda girada;
+  - o seletor de eixos:
+    - o padrão é "da tela";
+    - nos eixos da tela, com o ímã com N à direita e a sonda no eixo à direita
+      do N, Bx > 0 e By ≈ 0, girando a sonda ou não;
+    - nos eixos da sonda, girar muda Bx e By, mas não |B|;
 - o **gráfico B × distância** (`medidas.test.js`): no eixo e no equador do ímã, a
   medida segue μ₀m/(2π r³) e μ₀m/(4π r³); B · r³ é constante e, ao dobrar a
   distância, o campo cai para 1/8; na escala log × log a inclinação é −3 (em

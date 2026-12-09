@@ -648,7 +648,58 @@ export const SONDA_PX = { haste: 46, cabo: 34, larguraHaste: 4, larguraCabo: 12 
 export const COMPRIMENTO_SONDA = SONDA_PX.haste + SONDA_PX.cabo;
 
 /** Mostrador digital do gaussímetro (px). */
-export const MOSTRADOR_PX = { largura: 140, altura: 112 };
+export const MOSTRADOR_PX = { largura: 140, altura: 148 };
+
+/**
+ * Pequenos eixos x e y junto ao visor, mostrando a convenção em uso:
+ *  - 'tela': x para a direita e y para cima;
+ *  - 'sonda': girados com a sonda (y para a ponta, x perpendicular,
+ *    para a direita de quem olha para a ponta). `angulo` é o giro da sonda.
+ */
+export function desenharEixosVisor(ctx, k, eixos, angulo) {
+  // os eixos giram em volta do centro de um quadradinho, à esquerda da faixa
+  const o = { x: k.x + k.h / 2, y: k.y + k.h / 2 };
+  const L = 8;
+  // direções na tela (y para baixo)
+  const ex = eixos === 'sonda' ? { x: Math.cos(angulo), y: Math.sin(angulo) } : { x: 1, y: 0 };
+  const ey = eixos === 'sonda' ? { x: Math.sin(angulo), y: -Math.cos(angulo) } : { x: 0, y: -1 };
+  ctx.save();
+  retanguloRedondo(ctx, k.x, k.y, k.w, k.h, 5);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#90a4ae';
+  ctx.stroke();
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(o.x, o.y, 1.6, 0, Math.PI * 2);
+  ctx.fillStyle = '#37474f';
+  ctx.fill();
+  for (const [e, cor, nome] of [
+    [ex, '#b71c1c', 'x'],
+    [ey, '#0d3c7a', 'y'],
+  ]) {
+    const fim = { x: o.x + e.x * L, y: o.y + e.y * L };
+    ctx.strokeStyle = cor;
+    ctx.fillStyle = cor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(o.x, o.y);
+    ctx.lineTo(fim.x, fim.y);
+    ctx.stroke();
+    desenharSeta(ctx, fim, { x: fim.x + e.x, y: fim.y + e.y }, 4.5);
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(nome, o.x + e.x * (L + 5), o.y + e.y * (L + 5));
+  }
+  ctx.fillStyle = '#263238';
+  ctx.font = 'bold 11px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(eixos === 'sonda' ? 'Eixos da sonda ⇄' : 'Eixos da tela ⇄', k.x + k.h + 6, k.y + k.h / 2 + 0.5);
+  ctx.restore();
+}
 
 /** Unidades do seletor do mostrador, na ordem dos botões. */
 const BOTOES_UNIDADE = [
@@ -669,6 +720,8 @@ export function partesDoMostrador(x, y) {
   return {
     info: { x: x + w - 15, y: y + 12, r: 10 },
     unidades: BOTOES_UNIDADE.map(([unidade], i) => ({ unidade, x: x + 6 + i * lw, y: y + 84, w: lw, h: 22 })),
+    // faixa dos eixos (tocar troca entre os eixos da tela e os da sonda)
+    eixos: { x: x + 6, y: y + 110, w: w - 12, h: 34 },
   };
 }
 
@@ -831,6 +884,8 @@ export function desenharMostrador(ctx, x, y, m) {
     ctx.textAlign = 'center';
     ctx.fillText(m.aviso ?? '', x + w / 2, y + 52);
   }
+  // eixos em uso: pequenos eixos x e y e o nome da convenção
+  desenharEixosVisor(ctx, partes.eixos, m.eixos ?? 'tela', m.angulo ?? 0);
   // seletor de unidade
   ctx.font = 'bold 12px system-ui, sans-serif';
   ctx.textAlign = 'center';

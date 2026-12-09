@@ -12,6 +12,14 @@ export const TEXTO_GAUSSIMETRO = `
 <h2>Atenção à posição da sonda</h2>
 <p>O sensor mede a parte do campo que atravessa a placa. Por isso, girar a sonda muda a leitura, mesmo sem mudar de lugar.</p>
 
+<h2>Eixos do visor: da tela ou da sonda</h2>
+<p>Um sensor real mede o campo em relação à sua própria orientação: ele não sabe onde fica a "direita" ou o "para cima" da sala, só para onde ele mesmo está virado. Por isso, girar a sonda muda Bx e By, mas não muda |B|: o campo no ponto é o mesmo, só está sendo descrito em outros eixos.</p>
+<ul>
+  <li><strong>Eixos da tela</strong> (padrão): x para a direita e y para cima, como nos livros. Girar a sonda não muda nada no visor.</li>
+  <li><strong>Eixos da sonda</strong>: como num aparelho de verdade, y aponta ao longo da haste, para a ponta, e x é perpendicular a ela. Girando a sonda, Bx e By mudam, mas |B| = √(Bx² + By²) continua igual.</li>
+</ul>
+<p>Os pequenos eixos x e y desenhados embaixo do visor mostram qual convenção está em uso. Toque nessa faixa, ou use o seletor "Eixos" no painel do gaussímetro, para trocar.</p>
+
 <h2>Unidades</h2>
 <p>No Sistema Internacional, o campo magnético é medido em tesla (T). Também se usa o gauss (G): <span class="sem-quebra">1 T = 10 000 G</span>, e <span class="sem-quebra">1 G = 100 µT</span>.</p>
 

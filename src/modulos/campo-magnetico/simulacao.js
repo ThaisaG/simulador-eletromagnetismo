@@ -45,7 +45,7 @@ import {
 import { calcularLinhas } from './linhas.js';
 import { emRepouso, passoAgulha, precisaAvisoSemTerra } from './agulha.js';
 import { comprimentoRegua } from './regua.js';
-import { UNIDADES, formatarCampo, lerCsv, medirAoLongoDaLinha } from './medidas.js';
+import { EIXOS_VISOR, UNIDADES, formatarCampo, lerCsv, medirAoLongoDaLinha } from './medidas.js';
 import { criarPainelGrafico } from './painel-grafico.js';
 import {
   COMPRIMENTO_SONDA,
@@ -195,7 +195,13 @@ export function montarCampoMagnetico(raiz) {
             <button type="button" class="botao pequeno" data-acao="calculo">🧮<span> Como é calculado?</span></button>
             <button type="button" class="botao pequeno secundario" data-acao="vetores" aria-pressed="false" title="Diagrama de vetores na ponta da sonda">➚<span> Vetores</span></button>
           </div>
-          <p class="nota-painel" data-para="gaussimetro">x: perpendicular à haste · y: ao longo da haste, para a ponta</p>
+          <div class="seletor-unidade" data-para="gaussimetro" role="group" aria-label="Eixos do visor">
+            <span>Eixos</span>
+            ${Object.entries(EIXOS_VISOR)
+              .map(([e, d]) => `<button type="button" class="botao pequeno" data-acao="eixos" data-eixos="${e}" aria-pressed="false" title="${d.descricao}">${d.nome}</button>`)
+              .join('')}
+          </div>
+          <p class="nota-painel" data-para="gaussimetro" data-saida="nota-eixos"></p>
         </div>
         <div class="painel-grafico" hidden role="region" aria-label="Gráfico das medidas do gaussímetro">
           <div class="grafico-topo">
@@ -220,6 +226,7 @@ export function montarCampoMagnetico(raiz) {
           </div>
           <div class="calculo-corpo">
             <p class="calculo-eixos">${EIXOS}</p>
+            <p class="calculo-eixos" data-saida="calculo-eixos-visor"></p>
             <button type="button" class="botao pequeno secundario" data-acao="vetores" aria-pressed="false">➚ Diagrama de vetores na ponta da sonda</button>
             <h3>Passo a passo (ao vivo)</h3>
             <div class="calculo-vivo" data-saida="calculo-vivo"></div>
@@ -315,6 +322,8 @@ export function montarCampoMagnetico(raiz) {
   const painelGrafico = $('.painel-grafico');
   const janelaInfo = $('.janela-info');
   const botoesUnidade = raiz.querySelectorAll('[data-acao="unidade"]');
+  const botoesEixos = raiz.querySelectorAll('[data-acao="eixos"]');
+  const notaEixos = $('[data-saida="nota-eixos"]');
   let grafico = null; // painel do gráfico (criado mais abaixo)
 
   // ---- Estado (posições em metros, origem no centro do canvas) ----
@@ -325,7 +334,7 @@ export function montarCampoMagnetico(raiz) {
     bussolas: [], // bússolas avulsas: { id, x, y, angulo, velocidade }
     // (x, y) = ponta da sonda (o ponto de medida); a sonda aponta para o ímã;
     // (mx, my) = centro do mostrador (posto na primeira vez que é desenhado)
-    gaussimetros: [{ id: proximoIdGaussimetro++, x: 0.075, y: 0, angulo: -Math.PI / 2, unidade: 'uT' }],
+    gaussimetros: [{ id: proximoIdGaussimetro++, x: 0.075, y: 0, angulo: -Math.PI / 2, unidade: 'uT', eixos: 'tela' }],
     selecao: null, // { tipo: 'ima' | 'bussola' | 'gaussimetro', id }
     mostrarGrade: true,
     mostrarLinhas: false,
@@ -413,7 +422,7 @@ export function montarCampoMagnetico(raiz) {
   function medidaDe(g) {
     if (dentroDeAlgumIma(g.x, g.y)) return null;
     separadasMedida ??= separarFontes(estado.imas, terraNaMedida());
-    return medirNaSonda(separadasMedida, g.x, g.y, g.angulo);
+    return medirNaSonda(separadasMedida, g.x, g.y, g.angulo, g.eixos);
   }
 
   /** Leitura do gaussímetro na ponta da sonda (µT, eixos da sonda), ou
@@ -742,6 +751,8 @@ export function montarCampoMagnetico(raiz) {
       desenharMostrador(ctx, k.x, k.y, {
         titulo,
         unidade: g.unidade,
+        eixos: g.eixos,
+        angulo: g.angulo,
         selecionado: g === sel,
         aviso,
         linhas: l && [
@@ -897,7 +908,7 @@ export function montarCampoMagnetico(raiz) {
     const meio = COMPRIMENTO_SONDA / 2 / escala;
     const { x, y } = lugarLivre(meio);
     // a sonda fica deitada, com a ponta para a esquerda
-    const g = { id: proximoIdGaussimetro++, x: x - meio, y, angulo: -Math.PI / 2, unidade: 'uT' };
+    const g = { id: proximoIdGaussimetro++, x: x - meio, y, angulo: -Math.PI / 2, unidade: 'uT', eixos: 'tela' };
     estado.gaussimetros.push(g);
     limitarPosicoes();
     posicionarMostrador(g);
@@ -1158,6 +1169,10 @@ export function montarCampoMagnetico(raiz) {
           return { tipo: 'unidade', gaussimetro: g, unidade: b.unidade };
         }
       }
+      const e = partes.eixos;
+      if (p.x >= e.x && p.x <= e.x + e.w && p.y >= e.y - extra && p.y <= e.y + e.h + extra) {
+        return { tipo: 'eixos', gaussimetro: g };
+      }
       return { tipo: 'mostrador', gaussimetro: g };
     }
     const gSel = gaussimetroSelecionado();
@@ -1215,10 +1230,11 @@ export function montarCampoMagnetico(raiz) {
         if (estado.selecao !== null) selecionar(null);
         return;
       }
-      if (alvo.tipo === 'info' || alvo.tipo === 'unidade') {
+      if (alvo.tipo === 'info' || alvo.tipo === 'unidade' || alvo.tipo === 'eixos') {
         // botões desenhados no mostrador: agem na hora, sem arrastar
         selecionar({ tipo: 'gaussimetro', id: alvo.gaussimetro.id });
         if (alvo.tipo === 'info') abrirInfo();
+        else if (alvo.tipo === 'eixos') mudarEixos(alvo.gaussimetro, alvo.gaussimetro.eixos === 'sonda' ? 'tela' : 'sonda');
         else mudarUnidade(alvo.gaussimetro, alvo.unidade);
         ev.preventDefault();
         return;
@@ -1488,6 +1504,9 @@ export function montarCampoMagnetico(raiz) {
     else if (acao === 'unidade') {
       const g = gaussimetroSelecionado();
       if (g) mudarUnidade(g, botao.dataset.unidade);
+    } else if (acao === 'eixos') {
+      const g = gaussimetroSelecionado();
+      if (g) mudarEixos(g, botao.dataset.eixos);
     } else if (acao === 'info-gaussimetro') abrirInfo();
     else if (acao === 'fechar-info') fecharInfo();
     else if (acao === 'calculo') {
@@ -1618,6 +1637,7 @@ export function montarCampoMagnetico(raiz) {
   // ---- Painel "Como é calculado?" ----
   const painelCalculo = $('.painel-calculo');
   const saidaCalculo = $('[data-saida="calculo-vivo"]');
+  const saidaEixosVisor = $('[data-saida="calculo-eixos-visor"]');
   let ultimoCalculo = '';
 
   const MODELOS = {
@@ -1703,6 +1723,8 @@ export function montarCampoMagnetico(raiz) {
     painelCalculo.style.setProperty('--folga-grafico', grafico?.visivel ? `${painelGrafico.offsetHeight + 8}px` : '0px');
     posicionarCalculo(g);
     const titulo = escaparHtml(nomeGaussimetro(g));
+    const eixosVisor = `Eixos do visor: <strong>${EIXOS_VISOR[g.eixos].nome}</strong> (${EIXOS_VISOR[g.eixos].descricao}). Troque no painel do gaussímetro ou tocando na faixa de eixos do visor.`;
+    if (saidaEixosVisor.innerHTML !== eixosVisor) saidaEixosVisor.innerHTML = eixosVisor;
     const fonte = fonteEm(g.x, g.y);
     const m = fonte ? null : medidaDe(g);
     let html;
@@ -1710,7 +1732,7 @@ export function montarCampoMagnetico(raiz) {
       const onde = fonte && ehCorrente(fonte.tipo) ? 'dentro do fio' : 'dentro do ímã';
       html = `<p class="calculo-onde">${titulo}</p><p class="calculo-aviso">A ponta da sonda está ${onde}: o gaussímetro não mede aqui. Leve a sonda para fora.</p>`;
     } else {
-      const t = textosDoCalculo(m, g.unidade, g.angulo);
+      const t = textosDoCalculo(m, g.unidade, g.angulo, g.eixos);
       const linhas = t.linhas
         .map(
           (l) => `<tr><th scope="row"><span class="cor-fonte" style="background:${l.cor}"></span>${escaparHtml(l.nome)}</th><td>${l.distancia}</td><td>${l.bx}</td><td>${l.by}</td></tr>`,
@@ -1721,7 +1743,9 @@ export function montarCampoMagnetico(raiz) {
       if (estado.terra.ligado && !estado.incluirTerra) {
         notas.push('O campo da Terra está ligado, mas não entra na medida (Medir → Incluir o campo da Terra nas medidas).');
       }
-      const sonda = t.sonda
+      const sonda = g.eixos === 'tela'
+        ? `<p>O visor está nos <strong>eixos da tela</strong>, os mesmos da tabela: mostra exatamente Bx = ${t.visor.bx}, By = ${t.visor.by} e |B| = ${t.visor.b}, em qualquer posição da sonda.</p>`
+        : t.sonda
         ? `<p>A sonda está girada: a ponta aponta a φ = ${t.sonda.phi} do eixo x. O visor mostra as componentes nos eixos da sonda (y′ ao longo da haste, para a ponta; x′ perpendicular a ela):</p>
            <p class="formula bloco">Bx′ = Bx·sen φ − By·cos φ = ${t.visor.bx}<br>By′ = Bx·cos φ + By·sen φ = ${t.visor.by}<br>|B| = ${t.visor.b} (não muda ao girar a sonda)</p>`
         : `<p>A sonda está de pé (ponta para cima): os eixos da sonda são os mesmos x e y, e o visor mostra exatamente Bx = ${t.visor.bx}, By = ${t.visor.by} e |B| = ${t.visor.b}.</p>`;
@@ -1751,6 +1775,17 @@ export function montarCampoMagnetico(raiz) {
   // ---- Unidade e "Mais informações" do gaussímetro ----
   function marcarUnidade(g) {
     for (const b of botoesUnidade) b.setAttribute('aria-pressed', String(b.dataset.unidade === g.unidade));
+    for (const b of botoesEixos) b.setAttribute('aria-pressed', String(b.dataset.eixos === g.eixos));
+    notaEixos.textContent = EIXOS_VISOR[g.eixos].descricao;
+  }
+
+  /** Eixos do visor: 'tela' (x para a direita, y para cima) ou 'sonda'. */
+  function mudarEixos(g, eixos) {
+    if (!EIXOS_VISOR[eixos] || g.eixos === eixos) return;
+    g.eixos = eixos;
+    marcarUnidade(g);
+    pedirDesenho();
+    grafico.redesenhar(); // o gráfico B × tempo grava Bx e By nesses eixos
   }
 
   function mudarUnidade(g, unidade) {
