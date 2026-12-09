@@ -31,20 +31,42 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   painel com a **força** do ímã, os botões de **girar** (↺ e ↻) e o botão
   **Remover**. Para mover, arraste o ímã; para girar, arraste também a bolinha
   redonda que aparece na frente do ímã selecionado.
-- **Quebrar o ímã**: com um ímã em barra selecionado, o botão **✂ Quebrar ao
-  meio** divide o ímã em dois ímãs completos, cada um com polo Norte e polo Sul
-  (os novos polos aparecem nas faces do corte), e aparece a mensagem: "Não existe
-  polo magnético isolado: cada pedaço continua sendo um ímã completo, com polo
-  norte e polo sul." Os pedaços podem ser arrastados e quebrados de novo, até
-  pedaços de 1 cm (e até 12 ímãs e pedaços na tela). Cada pedaço tem força
-  proporcional ao seu tamanho (metade do comprimento, metade da força), e o campo
-  total continua sendo a soma de todos.
-  - **🔍 Ver por dentro**: mostra o interior das barras como uma grade de
-    pequenas setas, os **domínios magnéticos**, todas apontando do S para o N. Ao
-    quebrar, as setas de cada pedaço continuam alinhadas, e por isso cada pedaço
-    ainda é um ímã. Um texto explica os domínios.
-  - **🧲 Juntar**: aproxima os pedaços do mesmo ímã até se encaixarem de novo, na
-    ordem original, formando um só ímã (o pedaço selecionado fica parado).
+- **Quebrar o ímã**: com um ímã selecionado (barra, ferradura ou disco), o
+  painel mostra os botões de corte. Ao lado de cada um, um pequeno desenho do ímã
+  com uma linha tracejada indica onde será o corte; ao passar o mouse (ou focar o
+  botão pelo teclado), a mesma linha tracejada aparece sobre o ímã na tela.
+  - **Cortar atravessando os polos**: o corte é perpendicular à magnetização.
+    Cada pedaço ganha um polo novo na face do corte (um N e um S frente a
+    frente), e os pedaços se atraem.
+  - **Cortar ao longo dos polos**: o corte é paralelo à magnetização. Os dois
+    pedaços ficam lado a lado, cada um com N e S nas mesmas pontas do original;
+    com polos iguais lado a lado, eles se repelem e se afastam um pouco.
+  - **Barra**: atravessando, vira duas barras de metade do comprimento;
+    ao longo, duas barras finas lado a lado. Dá para cortar de novo, até pedaços
+    de 1 cm de comprimento ou 0,5 cm de largura.
+  - **Ferradura**: atravessando, divide a ferradura na curva em duas peças em
+    forma de L, cada uma com um N e um S (o polo novo aparece na face do corte).
+    **Cortar só a perna do N** (ou **do S**) separa um pedaço reto, com N e S.
+    Ao longo, vira duas ferraduras finas, uma dentro da outra.
+  - **Disco**: segue a magnetização do desenho (S à esquerda, N à direita, ao
+    longo de um diâmetro). Atravessando, vira duas metades com um N e um S
+    frente a frente na face reta; ao longo, duas metades lado a lado, cada uma
+    com S à esquerda e N à direita.
+
+  Depois de cada corte aparece a mensagem "Não existe polo magnético isolado:
+  cada pedaço continua sendo um ímã completo, com polo norte e polo sul.",
+  seguida da explicação do corte feito. Cada pedaço tem força proporcional ao
+  seu tamanho e o campo total continua sendo a soma de todos (até 12 ímãs e
+  pedaços na tela).
+  - **🔍 Ver por dentro**: mostra o interior dos ímãs como uma grade de
+    pequenas setas, os **domínios magnéticos**, todas apontando do S para o N
+    (na ferradura, seguindo a curva). Ao quebrar, as setas de cada pedaço
+    continuam alinhadas, e por isso cada pedaço ainda é um ímã. Um texto
+    explica os domínios.
+  - **🧲 Juntar**: aproxima os pedaços do mesmo ímã até se encaixarem de novo, no
+    lugar original, formando outra vez o ímã inteiro (o pedaço selecionado fica
+    parado). Se algum pedaço foi removido, os que sobraram se encaixam; pedaços
+    de barra cortados só atravessando os polos viram uma barra menor.
 - **Materiais no campo magnético**: em **Adicionar → Materiais** (ou em
   **Aplicações → 🧪 Materiais no campo magnético**) abre uma cena com um
   **eletroímã** de corrente ajustável (0 a 10 A, começa em 2 A) e pequenas
@@ -459,7 +481,14 @@ outras coisas:
 - a agulha da bússola avulsa se alinha ao campo, oscila com amplitude cada vez
   menor, oscila mais rápido em campo mais forte, gira pelo caminho mais curto e o
   aviso "sem o campo da Terra" aparece só quando deve (`agulha.test.js`);
-- **quebrar o ímã** (`quebrar.test.js`): cada pedaço tem metade do comprimento e
+- **quebrar o ímã** (`quebrar.test.js`): para barra, ferradura e disco e para
+  cada corte (atravessando os polos, ao longo dos polos e as pernas da
+  ferradura), os pedaços ocupam exatamente o lugar do ímã, dividem a força
+  dele e, longe, valem o ímã inteiro; atravessando os polos os pedaços se
+  atraem e ao longo dos polos se repelem (força calculada); cada pedaço tem um N
+  e um S (na ferradura, o polo novo fica na face do corte); juntar devolve o
+  ímã original; a linha tracejada de cada corte atravessa o ímã; os domínios
+  ficam dentro do ímã e apontam do S para o N. Na barra, cada pedaço tem metade do comprimento e
   da força e continua com polo Norte e polo Sul (na fresta do corte, o campo vai
   do novo Norte para o novo Sul); longe, os pedaços encostados valem a barra
   inteira; dá para quebrar até pedaços de 1 cm; juntar encaixa os pedaços na
@@ -514,7 +543,7 @@ src/modulos/campo-magnetico/       módulo Campo Magnético
   regua.js                         marcas da régua em centímetros
   agulha.js                        movimento da agulha da bússola avulsa
   medidas.js                       gaussímetro (leitura e unidades), medida ao longo da linha e CSV
-  quebrar.js                       quebrar o ímã em barra, juntar os pedaços e domínios magnéticos
+  quebrar.js                       quebrar os ímãs (dois cortes), juntar os pedaços e domínios magnéticos
   info-gaussimetro.js              texto da janela "Mais informações" do gaussímetro
   calculo.js                       "Como é calculado?": campo fonte por fonte, soma e textos do passo a passo
   textos-calculo.js                fórmulas das abas Básico e Avançado

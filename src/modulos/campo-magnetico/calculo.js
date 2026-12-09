@@ -13,6 +13,7 @@
  */
 import { campoTotal } from './fisica.js';
 import { ehCorrente, montarFontes, nomeDaFonte } from './fontes.js';
+import { ehPedaco } from './imas.js';
 import { EIXOS_VISOR, UNIDADES, formatarCampo, leituraNosEixos } from './medidas.js';
 
 const T_PARA_UT = 1e6;
@@ -43,7 +44,7 @@ export function nomesDasFontes(objetos) {
   return objetos.map((o) => {
     const n = (contagem.get(o.tipo) ?? 0) + 1;
     contagem.set(o.tipo, n);
-    const base = o.fracao !== undefined ? 'Pedaço de ímã' : nomeDaFonte(o);
+    const base = ehPedaco(o) ? 'Pedaço de ímã' : nomeDaFonte(o);
     return total.get(o.tipo) > 1 ? `${base} ${n}` : base;
   });
 }

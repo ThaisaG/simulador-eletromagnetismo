@@ -605,6 +605,51 @@ a.item-menu {
   padding: 4px 10px;
 }
 
+.acoes-barra.cortes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.acoes-barra .botao-corte {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  line-height: 1.2;
+}
+
+.acoes-barra .botao-corte[hidden] {
+  display: none;
+}
+
+.icone-corte {
+  flex: none;
+  width: 44px;
+  height: 26px;
+}
+
+.rotulo-cortes {
+  grid-column: 1 / -1;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+/* no celular: rótulos curtos, uma linha por botão */
+@media (max-width: 520px) {
+  .acoes-barra.cortes {
+    gap: 4px 6px;
+  }
+  .acoes-barra .botao-corte {
+    min-height: 34px;
+    padding: 2px 8px 2px 4px;
+    white-space: nowrap;
+  }
+  .acoes-barra .botao-corte .icone-corte {
+    width: 36px;
+    height: 22px;
+  }
+}
+
 .acoes-barra .botao[aria-pressed='true'] {
   background: var(--azul);
   color: #fff;
