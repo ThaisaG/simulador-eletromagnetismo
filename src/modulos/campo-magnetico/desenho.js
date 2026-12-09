@@ -896,3 +896,70 @@ export function desenharLinhaMedida(ctx, a, b, pxPorCm) {
   }
   ctx.restore();
 }
+
+/** Seta de a até b, com contorno claro para aparecer sobre as linhas. */
+function vetor(ctx, a, b, cor, largura) {
+  const comp = Math.hypot(b.x - a.x, b.y - a.y);
+  if (comp < 2) return;
+  const ponta = Math.min(4 + largura * 1.6, comp * 0.6);
+  const ux = (b.x - a.x) / comp;
+  const uy = (b.y - a.y) / comp;
+  const fimLinha = { x: b.x - ux * ponta * 0.7, y: b.y - uy * ponta * 0.7 };
+  for (const [c, l] of [
+    ['rgba(255, 255, 255, 0.85)', largura + 3],
+    [cor, largura],
+  ]) {
+    ctx.strokeStyle = c;
+    ctx.fillStyle = c;
+    ctx.lineWidth = l;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(fimLinha.x, fimLinha.y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y);
+    ctx.lineTo(b.x - ux * ponta - uy * ponta * 0.5, b.y - uy * ponta + ux * ponta * 0.5);
+    ctx.lineTo(b.x - ux * ponta + uy * ponta * 0.5, b.y - uy * ponta - ux * ponta * 0.5);
+    ctx.closePath();
+    if (c === cor) ctx.fill();
+    else ctx.stroke();
+  }
+}
+
+/**
+ * Diagrama de vetores na ponta da sonda `p` (px): uma seta para o campo de
+ * cada fonte (na cor dela) e a seta do campo resultante, mais grossa. As
+ * parcelas também aparecem tracejadas, uma depois da outra ("ponta com
+ * cauda"), terminando na ponta da resultante: é a soma vetorial.
+ * `parcelas` e `total` em tesla, com y para CIMA. A seta mais longa tem
+ * `comprimento` px; as outras ficam na mesma escala.
+ */
+export function desenharVetoresSonda(ctx, p, parcelas, total, corTotal, comprimento = 72) {
+  const maior = Math.max(Math.hypot(total.bx, total.by), ...parcelas.map((q) => Math.hypot(q.bx, q.by)));
+  if (!(maior > 0)) return;
+  const k = comprimento / maior;
+  const fim = (v, de) => ({ x: de.x + v.bx * k, y: de.y - v.by * k }); // na tela, y para baixo
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (parcelas.length > 1) {
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.5;
+    let de = p;
+    for (const q of parcelas) {
+      const ate = fim(q, de);
+      ctx.strokeStyle = q.cor;
+      ctx.globalAlpha = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(de.x, de.y);
+      ctx.lineTo(ate.x, ate.y);
+      ctx.stroke();
+      de = ate;
+    }
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+  }
+  for (const q of parcelas) vetor(ctx, p, fim(q, p), q.cor, 2.5);
+  vetor(ctx, p, fim(total, p), corTotal, 5);
+  ctx.restore();
+}

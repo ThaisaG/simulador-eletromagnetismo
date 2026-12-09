@@ -116,6 +116,27 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   o que é o gaussímetro, como funciona o sensor Hall, por que a posição da sonda
   importa, as unidades e valores para comparar (campo da Terra, ímã de geladeira,
   ímã de neodímio, ressonância magnética).
+- **🧮 Como é calculado?** (no painel do gaussímetro selecionado): abre um painel
+  ao lado da cena, que continua respondendo enquanto ele está aberto. O painel
+  muda de lado para não cobrir a sonda; no celular, fica embaixo ou em cima.
+  - **Passo a passo ao vivo**: uma tabela com uma linha por fonte (cada ímã,
+    fio, espira e solenoide, e o campo da Terra quando ele entra na medida), com
+    Fonte | Distância até a sonda | Bx | By. A última linha, **Total (soma)**,
+    traz Bx e By somados. Abaixo aparecem |B| = √(Bx² + By²) com os números e a
+    direção (ângulo a partir do eixo x, no sentido anti-horário). Os eixos são
+    **x para a direita, y para cima**, e a unidade é a do mostrador. Com a sonda
+    girada, o painel mostra também a conversão para os eixos da sonda, que dá
+    exatamente os números do visor. O visor é calculado a partir desse mesmo
+    total.
+  - **➚ Vetores**: na ponta da sonda, uma seta para o campo de cada fonte (na
+    cor da tabela) e a seta do campo resultante, mais grossa. As parcelas
+    também aparecem tracejadas, uma depois da outra, terminando na ponta da
+    resultante: é a soma vetorial. Liga e desliga no painel do gaussímetro ou
+    no painel "Como é calculado?".
+  - **Fórmulas**, em duas abas:
+    - **Básico**: superposição, as fórmulas de cada fonte e o limite do modelo.
+    - **Avançado**: a fórmula do dipolo, os polos da ferradura, a lei de
+      Biot–Savart e os eixos da sonda.
 - **Gráfico B × tempo** (**Medir → Gráfico**): enquanto o gráfico está aberto, o
   gaussímetro selecionado (ou o primeiro) grava Bx, By e |B| 10 vezes por segundo.
   Mova a sonda ou os ímãs e veja as curvas mudarem. Os botões ⏸/▶ pausam e
@@ -367,6 +388,15 @@ outras coisas:
   Norte do lado para onde o campo aponta, como um ímã em barra;
 - as linhas de campo do fio são círculos fechados em volta dele, e as do solenoide
   e da espira passam por dentro deles (`linhas.test.js`);
+- o painel **Como é calculado?** (`calculo.test.js`):
+  - a convenção dos eixos (ímã com o N à direita: sonda à direita do N dá
+    Bx > 0 e By ≈ 0; acima do centro, Bx < 0 e By ≈ 0; a Terra e o fio também
+    são conferidos);
+  - as fórmulas do painel comparadas ao cálculo (dipolo no eixo e na
+    perpendicular, fio, centro da espira, solenoide cerca de 7% abaixo de
+    μ0·N·i/L, ferradura de longe);
+  - o total da tabela é a soma das linhas e é igual ao que o visor mostra, em
+    todas as unidades e com a sonda girada;
 - o **gráfico B × distância** (`medidas.test.js`): no eixo e no equador do ímã, a
   medida segue μ₀m/(2π r³) e μ₀m/(4π r³); B · r³ é constante e, ao dobrar a
   distância, o campo cai para 1/8; na escala log × log a inclinação é −3 (em
@@ -427,6 +457,8 @@ src/modulos/campo-magnetico/       módulo Campo Magnético
   medidas.js                       gaussímetro (leitura e unidades), medida ao longo da linha e CSV
   quebrar.js                       quebrar o ímã em barra, juntar os pedaços e domínios magnéticos
   info-gaussimetro.js              texto da janela "Mais informações" do gaussímetro
+  calculo.js                       "Como é calculado?": campo fonte por fonte, soma e textos do passo a passo
+  textos-calculo.js                fórmulas das abas Básico e Avançado
   grafico.js                       desenho dos gráficos (escala linear e log)
   painel-grafico.js                painel dos gráficos B × tempo e B × distância
   desenho.js                       desenho na tela (Canvas 2D)

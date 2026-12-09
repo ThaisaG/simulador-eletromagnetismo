@@ -45,7 +45,7 @@ import {
 import { calcularLinhas } from './linhas.js';
 import { emRepouso, passoAgulha, precisaAvisoSemTerra } from './agulha.js';
 import { comprimentoRegua } from './regua.js';
-import { UNIDADES, formatarCampo, leituraDaSonda, lerCsv, medirAoLongoDaLinha } from './medidas.js';
+import { UNIDADES, formatarCampo, lerCsv, medirAoLongoDaLinha } from './medidas.js';
 import { criarPainelGrafico } from './painel-grafico.js';
 import {
   COMPRIMENTO_SONDA,
@@ -66,8 +66,11 @@ import {
   desenharNorte,
   desenharRegua,
   desenharSonda,
+  desenharVetoresSonda,
   partesDoMostrador,
 } from './desenho.js';
+import { COR_TOTAL, medirNaSonda, separarFontes, textosDoCalculo } from './calculo.js';
+import { EIXOS, FORMULAS_AVANCADO, FORMULAS_BASICO } from './textos-calculo.js';
 import { TEXTO_GAUSSIMETRO } from './info-gaussimetro.js';
 
 /** Largura (em metros) da menor dimensão visível da tela. */
@@ -188,6 +191,10 @@ export function montarCampoMagnetico(raiz) {
               .join('')}
             <button type="button" class="botao pequeno secundario" data-acao="info-gaussimetro" aria-label="Mais informações sobre o gaussímetro">ⓘ<span class="longo"> Mais informações</span></button>
           </div>
+          <div class="acoes-barra" data-para="gaussimetro">
+            <button type="button" class="botao pequeno" data-acao="calculo">🧮<span> Como é calculado?</span></button>
+            <button type="button" class="botao pequeno secundario" data-acao="vetores" aria-pressed="false" title="Diagrama de vetores na ponta da sonda">➚<span> Vetores</span></button>
+          </div>
           <p class="nota-painel" data-para="gaussimetro">x: perpendicular à haste · y: ao longo da haste, para a ponta</p>
         </div>
         <div class="painel-grafico" hidden role="region" aria-label="Gráfico das medidas do gaussímetro">
@@ -206,6 +213,25 @@ export function montarCampoMagnetico(raiz) {
           <div class="grafico-area"><canvas></canvas></div>
           <p class="grafico-nota" data-saida="nota-grafico" aria-live="polite"></p>
         </div>
+        <section class="painel-calculo" hidden aria-labelledby="titulo-calculo">
+          <div class="calculo-topo">
+            <strong id="titulo-calculo">Como é calculado?</strong>
+            <button type="button" class="fechar" data-acao="fechar-calculo" aria-label="Fechar o painel Como é calculado">✕</button>
+          </div>
+          <div class="calculo-corpo">
+            <p class="calculo-eixos">${EIXOS}</p>
+            <button type="button" class="botao pequeno secundario" data-acao="vetores" aria-pressed="false">➚ Diagrama de vetores na ponta da sonda</button>
+            <h3>Passo a passo (ao vivo)</h3>
+            <div class="calculo-vivo" data-saida="calculo-vivo"></div>
+            <h3>Fórmulas</h3>
+            <div class="grafico-abas" role="tablist" aria-label="Nível das fórmulas">
+              <button type="button" role="tab" class="aba" data-acao="aba-calculo" data-aba="basico" aria-selected="true">Básico</button>
+              <button type="button" role="tab" class="aba" data-acao="aba-calculo" data-aba="avancado" aria-selected="false">Avançado</button>
+            </div>
+            <div class="texto-calculo" data-aba-calculo="basico" role="tabpanel">${FORMULAS_BASICO}</div>
+            <div class="texto-calculo" data-aba-calculo="avancado" role="tabpanel" hidden>${FORMULAS_AVANCADO}</div>
+          </div>
+        </section>
         <div class="aviso-ima" role="status" hidden>
           <p data-saida="aviso-ima"></p>
           <button type="button" class="fechar" data-acao="fechar-aviso" aria-label="Fechar o aviso">✕</button>
@@ -308,6 +334,9 @@ export function montarCampoMagnetico(raiz) {
     incluirTerra: true, // o gaussímetro mede também o campo da Terra (se ligado)
     linhaMedida: null, // { a: {x, y}, b: {x, y} } em metros
     verDentro: false, // mostra os domínios magnéticos dentro das barras
+    calculoId: null, // gaussímetro do painel "Como é calculado?" (ou null)
+    vetores: false, // diagrama de vetores na ponta das sondas
+    vetoresJaLigado: false, // o painel liga o diagrama na primeira vez que abre
   });
   let estado = estadoInicial();
 
@@ -317,7 +346,7 @@ export function montarCampoMagnetico(raiz) {
   let desenhoPendente = false;
   let arrasto = null;
   let fontes = null; // dipolos + campo uniforme (cache)
-  let fontesMedida = null; // o que o gaussímetro mede (cache)
+  let separadasMedida = null; // o que o gaussímetro mede, fonte por fonte (cache)
   let linhas = null; // linhas de campo em metros (cache)
   let tempoLinhas = 0; // ms gastos no último cálculo das linhas
   let animando = false; // há agulhas de bússola em movimento?
@@ -358,7 +387,7 @@ export function montarCampoMagnetico(raiz) {
   /** Algo nos ímãs ou na Terra mudou: o campo precisa ser recalculado. */
   function campoMudou() {
     fontes = null;
-    fontesMedida = null;
+    separadasMedida = null;
     linhas = null;
     grafico?.linhaMudou();
   }
@@ -373,22 +402,23 @@ export function montarCampoMagnetico(raiz) {
   /** O gaussímetro mede o campo dos ímãs e correntes e, se a opção estiver
    *  ligada, também o da Terra. */
   const terraNaMedida = () => (estado.incluirTerra ? terraAtual() : null);
-  function obterFontesMedida() {
-    fontesMedida ??= montarFontes(estado.imas, terraNaMedida());
-    return fontesMedida;
-  }
 
   const campoEm = (x, y) => campoTotal(obterFontes(), x, y);
   /** Ímã ou fio (condutor) que contém o ponto, ou undefined. */
   const fonteEm = (x, y, folga = 0) => estado.imas.find((i) => dentroDaFonte(i, x, y, folga));
   const dentroDeAlgumIma = (x, y, folga = 0) => fonteEm(x, y, folga) !== undefined;
 
-  /** Leitura do gaussímetro na ponta da sonda (µT, eixos da sonda), ou
-   *  null dentro de um ímã. */
-  function leituraDe(g) {
+  /** O campo na ponta da sonda, fonte por fonte, e a leitura do visor
+   *  (calculada a partir da soma dessas parcelas), ou null dentro de um ímã. */
+  function medidaDe(g) {
     if (dentroDeAlgumIma(g.x, g.y)) return null;
-    return leituraDaSonda(campoTotal(obterFontesMedida(), g.x, g.y), g.angulo);
+    separadasMedida ??= separarFontes(estado.imas, terraNaMedida());
+    return medirNaSonda(separadasMedida, g.x, g.y, g.angulo);
   }
+
+  /** Leitura do gaussímetro na ponta da sonda (µT, eixos da sonda), ou
+   *  null dentro de um ímã. É o mesmo total da tabela "Como é calculado?". */
+  const leituraDe = (g) => medidaDe(g)?.leitura ?? null;
 
   /** Posição (px) da alça de girar de um ímã. */
   function alcaIma(ima) {
@@ -591,6 +621,7 @@ export function montarCampoMagnetico(raiz) {
     ctx.restore();
     desenharBussolasAvulsas();
     desenharGaussimetros();
+    atualizarCalculo();
     if (!animando && estado.bussolas.some((b) => !emRepouso(b, campoEm(b.x, b.y)))) {
       iniciarAnimacao();
     }
@@ -693,6 +724,12 @@ export function montarCampoMagnetico(raiz) {
       if (g === sel) {
         const { ponta, alca } = alcaSonda(g);
         desenharAlca(ctx, ponta, alca);
+      }
+    }
+    if (estado.vetores) {
+      for (const g of estado.gaussimetros) {
+        const m = medidaDe(g);
+        if (m) desenharVetoresSonda(ctx, paraTela(g.x, g.y), m.parcelas, m.total, COR_TOTAL);
       }
     }
     for (const g of estado.gaussimetros) {
@@ -1366,6 +1403,7 @@ export function montarCampoMagnetico(raiz) {
     marcar('regua', regua.visivel);
     marcar('grafico', grafico.visivel);
     marcar('ver-dentro', estado.verDentro);
+    for (const b of raiz.querySelectorAll('[data-acao="vetores"]')) b.setAttribute('aria-pressed', String(estado.vetores));
     marcar('incluir-terra', estado.incluirTerra && terra.ligado);
     $('[data-acao="incluir-terra"]').disabled = !terra.ligado;
     notaTerra.hidden = terra.ligado;
@@ -1452,6 +1490,12 @@ export function montarCampoMagnetico(raiz) {
       if (g) mudarUnidade(g, botao.dataset.unidade);
     } else if (acao === 'info-gaussimetro') abrirInfo();
     else if (acao === 'fechar-info') fecharInfo();
+    else if (acao === 'calculo') {
+      const g = gaussimetroSelecionado();
+      if (g) abrirCalculo(g);
+    } else if (acao === 'fechar-calculo') fecharCalculo();
+    else if (acao === 'vetores') estado.vetores = !estado.vetores;
+    else if (acao === 'aba-calculo') mostrarAbaCalculo(botao.dataset.aba);
     else if (acao === 'grade') estado.mostrarGrade = !estado.mostrarGrade;
     else if (acao === 'linhas') estado.mostrarLinhas = !estado.mostrarLinhas;
     else if (acao === 'terra') {
@@ -1504,6 +1548,7 @@ export function montarCampoMagnetico(raiz) {
       transicao = null;
       esconderAviso();
       estado = estadoInicial();
+      fecharCalculo();
       grafico.zerar();
       selecionar(null);
       campoMudou();
@@ -1565,7 +1610,141 @@ export function montarCampoMagnetico(raiz) {
   function aoTeclarNaPagina(ev) {
     if (ev.key === 'Escape') {
       fecharMenus();
+      if (!janelaInfo.open) fecharCalculo();
       if (ferramentaLinha) ativarFerramentaLinha(false);
+    }
+  }
+
+  // ---- Painel "Como é calculado?" ----
+  const painelCalculo = $('.painel-calculo');
+  const saidaCalculo = $('[data-saida="calculo-vivo"]');
+  let ultimoCalculo = '';
+
+  const MODELOS = {
+    barra: 'ímã em barra: dipolo pontual no centro',
+    disco: 'ímã em disco: dipolo pontual no centro',
+    ferradura: 'ímã em ferradura: dois polos (N e S) nas pontas',
+    fio: 'fio: fio reto e longo, B = μ0·i/(2π·d)',
+    espira: 'espira: resultado exato de Biot–Savart',
+    solenoide: 'solenoide: soma das N espiras',
+    terra: 'Terra: campo uniforme, para o norte (para cima)',
+  };
+  const escaparHtml = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+  function abrirCalculo(g) {
+    estado.calculoId = g.id;
+    if (!estado.vetoresJaLigado) {
+      estado.vetores = true;
+      estado.vetoresJaLigado = true;
+    }
+    painelCalculo.hidden = false;
+    ultimoCalculo = '';
+    painelCalculo.querySelector('.calculo-corpo').scrollTop = 0;
+    atualizarControles();
+    pedirDesenho();
+  }
+
+  function fecharCalculo() {
+    estado.calculoId = null;
+    painelCalculo.hidden = true;
+    canvas.parentElement.classList.remove('calculo-aberto');
+  }
+
+  const celular = window.matchMedia?.('(max-width: 520px)');
+
+  /**
+   * O painel fica de um lado da tela (no computador, à direita; no
+   * celular, embaixo) e passa para o outro (à esquerda, embaixo dos
+   * controles; no celular, em cima) quando a sonda ficaria escondida.
+   */
+  function posicionarCalculo(g) {
+    const area = canvas.parentElement;
+    area.classList.add('calculo-aberto');
+    const noCelular = !!celular?.matches;
+    const topo = !noCelular && !painelIma.hidden ? painelIma.offsetTop + painelIma.offsetHeight + 8 : 8;
+    painelCalculo.style.setProperty('--topo-alternativo', `${topo}px`);
+    const p = paraTela(g.x, g.y);
+    // espaço livre entre a ponta da sonda e o painel, em cada posição
+    let livreNormal;
+    let livreAlternativo;
+    if (noCelular) {
+      const h = painelCalculo.offsetHeight;
+      livreNormal = altura - 4 - h - p.y;
+      livreAlternativo = p.y - (4 + h);
+    } else {
+      const w = painelCalculo.offsetWidth;
+      livreNormal = largura - 8 - w - p.x;
+      livreAlternativo = p.y < topo ? Infinity : p.x - (8 + w);
+    }
+    // muda de lado só quando a sonda (com as setas, ~90 px) ficaria apertada
+    // e o outro lado for claramente melhor (evita ficar trocando)
+    const alt = painelCalculo.classList.contains('alternativo');
+    const atual = alt ? livreAlternativo : livreNormal;
+    const outro = alt ? livreNormal : livreAlternativo;
+    if (atual < 90 && outro > atual + 40) painelCalculo.classList.toggle('alternativo');
+  }
+
+  function mostrarAbaCalculo(aba) {
+    for (const b of painelCalculo.querySelectorAll('[data-acao="aba-calculo"]')) {
+      b.setAttribute('aria-selected', String(b.dataset.aba === aba));
+    }
+    for (const d of painelCalculo.querySelectorAll('[data-aba-calculo]')) d.hidden = d.dataset.abaCalculo !== aba;
+  }
+
+  /** Reescreve o passo a passo (só quando algum número mudou). */
+  function atualizarCalculo() {
+    if (estado.calculoId === null) return;
+    const g = estado.gaussimetros.find((o) => o.id === estado.calculoId);
+    if (!g) {
+      fecharCalculo();
+      return;
+    }
+    // não cobre o gráfico, se ele estiver aberto
+    painelCalculo.style.setProperty('--folga-grafico', grafico?.visivel ? `${painelGrafico.offsetHeight + 8}px` : '0px');
+    posicionarCalculo(g);
+    const titulo = escaparHtml(nomeGaussimetro(g));
+    const fonte = fonteEm(g.x, g.y);
+    const m = fonte ? null : medidaDe(g);
+    let html;
+    if (!m) {
+      const onde = fonte && ehCorrente(fonte.tipo) ? 'dentro do fio' : 'dentro do ímã';
+      html = `<p class="calculo-onde">${titulo}</p><p class="calculo-aviso">A ponta da sonda está ${onde}: o gaussímetro não mede aqui. Leve a sonda para fora.</p>`;
+    } else {
+      const t = textosDoCalculo(m, g.unidade, g.angulo);
+      const linhas = t.linhas
+        .map(
+          (l) => `<tr><th scope="row"><span class="cor-fonte" style="background:${l.cor}"></span>${escaparHtml(l.nome)}</th><td>${l.distancia}</td><td>${l.bx}</td><td>${l.by}</td></tr>`,
+        )
+        .join('');
+      const tipos = [...new Set(m.parcelas.map((p) => p.tipo))];
+      const notas = [];
+      if (estado.terra.ligado && !estado.incluirTerra) {
+        notas.push('O campo da Terra está ligado, mas não entra na medida (Medir → Incluir o campo da Terra nas medidas).');
+      }
+      const sonda = t.sonda
+        ? `<p>A sonda está girada: a ponta aponta a φ = ${t.sonda.phi} do eixo x. O visor mostra as componentes nos eixos da sonda (y′ ao longo da haste, para a ponta; x′ perpendicular a ela):</p>
+           <p class="formula bloco">Bx′ = Bx·sen φ − By·cos φ = ${t.visor.bx}<br>By′ = Bx·cos φ + By·sen φ = ${t.visor.by}<br>|B| = ${t.visor.b} (não muda ao girar a sonda)</p>`
+        : `<p>A sonda está de pé (ponta para cima): os eixos da sonda são os mesmos x e y, e o visor mostra exatamente Bx = ${t.visor.bx}, By = ${t.visor.by} e |B| = ${t.visor.b}.</p>`;
+      html = `
+        <p class="calculo-onde">${titulo} · ponta da sonda · unidade: ${UNIDADES[g.unidade].simbolo}</p>
+        ${
+          m.parcelas.length
+            ? `<div class="tabela-rolagem"><table class="tabela-calculo">
+            <thead><tr><th scope="col">Fonte</th><th scope="col">Distância até a sonda</th><th scope="col">Bx</th><th scope="col">By</th></tr></thead>
+            <tbody>${linhas}</tbody>
+            <tfoot><tr><th scope="row"><span class="cor-fonte total"></span>Total (soma)</th><td></td><td>${t.total.bx}</td><td>${t.total.by}</td></tr></tfoot>
+          </table></div>`
+            : '<p>Não há fontes de campo na tela: o campo é zero.</p>'
+        }
+        <p class="formula bloco">${t.modulo}</p>
+        <p>Direção: ${t.direcao}</p>
+        ${sonda}
+        ${notas.map((n) => `<p class="nota-calculo">${n}</p>`).join('')}
+        ${tipos.length ? `<p class="nota-calculo">Modelo de cada fonte: ${tipos.map((k) => MODELOS[k]).join('; ')}.</p>` : ''}`;
+    }
+    if (html !== ultimoCalculo) {
+      saidaCalculo.innerHTML = html;
+      ultimoCalculo = html;
     }
   }
 
