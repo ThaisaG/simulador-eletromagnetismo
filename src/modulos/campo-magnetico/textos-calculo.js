@@ -1,0 +1,53 @@
+/**
+ * Textos do painel "Como é calculado?" do gaussímetro (HTML).
+ *
+ * As fórmulas correspondem ao que o código calcula:
+ *  - ímã em barra e ímã em disco: dipolo pontual no centro (fisica.js);
+ *  - ímã em ferradura: dois polos, Norte e Sul, nas pontas (imas.js);
+ *  - fio, espira e solenoide: resultados exatos da lei de Biot–Savart
+ *    (biot-savart.js);
+ *  - Terra: campo uniforme, para o norte (para cima na tela).
+ */
+
+export const EIXOS =
+  'Eixos: <strong>x para a direita</strong> e <strong>y para cima</strong>. Os ângulos são medidos a partir do eixo x, no sentido anti-horário.';
+
+export const FORMULAS_BASICO = `
+<p>O gaussímetro mede o campo magnético na ponta da sonda. Cada fonte (ímã, fio, espira, a Terra) cria seu próprio campo nesse ponto. O campo total é a soma de todos eles, como vetores: esse é o princípio da superposição.</p>
+<p>Por isso o simulador calcula o campo de cada fonte separadamente, decompõe cada um em duas componentes, Bx (horizontal, positivo para a direita) e By (vertical, positivo para cima), soma as componentes e depois calcula a intensidade: <span class="formula">|B| = √(Bx² + By²)</span>.</p>
+<p>Fórmulas usadas para cada fonte (<span class="sem-quebra">μ0 = 4π × 10⁻⁷ T·m/A</span>):</p>
+<ul>
+  <li>Ímã, bem longe dele, sobre o eixo que passa pelos polos: <span class="formula">B = (μ0/4π) · 2m / r³</span></li>
+  <li>Ímã, bem longe dele, na direção perpendicular a esse eixo, passando pelo centro: <span class="formula">B = (μ0/4π) · m / r³</span><br>
+  (m é a força do ímã, o momento magnético, em A·m², e r é a distância até o centro do ímã. Repare: o campo cai muito rápido. Dobrando a distância, ele fica 8 vezes menor.)<br>
+  <em>No simulador:</em> o ímã em barra e o ímã em disco são tratados como um ímã pontual (dipolo) no centro, então essas duas fórmulas valem a qualquer distância. O ímã em ferradura é tratado como dois polos, Norte e Sul, nas pontas dos braços, e cada polo cria um campo <span class="formula">B = (μ0/4π) · q / r²</span> (q é a "carga magnética" do polo, em A·m). Bem longe, a ferradura também segue as fórmulas acima.</li>
+  <li>Fio reto e longo com corrente: <span class="formula">B = μ0 · i / (2π · d)</span><br>
+  (d é a distância até o centro do fio.)</li>
+  <li>Centro de uma espira circular com N voltas: <span class="formula">B = μ0 · N · i / (2R)</span><br>
+  (O simulador calcula o campo da espira em qualquer ponto, não só no centro: veja a aba Avançado.)</li>
+  <li>Interior de um solenoide longo: <span class="formula">B = μ0 · N · i / L</span><br>
+  (O solenoide do simulador tem L = 10 cm e raio de 2 cm. Ele é calculado como a soma das N voltas, uma a uma. Como não é infinitamente longo, o campo no centro dá cerca de 7% menos do que essa fórmula.)</li>
+  <li>Campo da Terra: um valor fixo. A intensidade é escolhida no controle do campo da Terra (Visualizar → Campo da Terra). A direção é sempre para o norte, que fica para cima na tela. Ele só entra na leitura do gaussímetro se a opção Medir → "Incluir o campo da Terra nas medidas" estiver ligada.</li>
+</ul>
+<p><strong>Limite do modelo:</strong> perto dos polos de um ímã real, o campo não segue exatamente essas fórmulas, porque o ímã tem tamanho e forma. Por isso, medidas reais feitas muito perto do ímã podem diferir da simulação.</p>
+`;
+
+export const FORMULAS_AVANCADO = `
+<p><strong>Ímã em barra e ímã em disco.</strong> Em qualquer ponto, o campo de um ímã modelado como dipolo magnético de momento m é:</p>
+<p class="formula bloco">B = (μ0/4π) · [3(m·r̂)r̂ − m] / r³</p>
+<p>em que r é o vetor que vai do centro do ímã até a sonda e r̂ é o vetor unitário nessa direção. Sobre o eixo do ímã, essa expressão se reduz a (μ0/4π)·2m/r³; na perpendicular, a (μ0/4π)·m/r³, no sentido oposto a m.</p>
+<p><strong>Ímã em ferradura.</strong> É modelado como dois polos magnéticos pontuais nas pontas dos braços: Norte (+q) e Sul (−q). Cada polo cria</p>
+<p class="formula bloco">B = (μ0/4π) · q · r̂ / r²</p>
+<p>(saindo do polo Norte e entrando no Sul). Para o campo não ficar concentrado num só ponto, cada polo é dividido em 3 pontos ao longo da face da ponta, 3 mm para dentro do ímã. A distância entre os polos é d = 4 cm, e a "carga" total de cada polo é q = m/d. Longe da ferradura, o par de polos equivale a um dipolo de momento m = q·d.</p>
+<p><strong>Fios, espiras e solenoides.</strong> Valem pela lei de Biot–Savart: o condutor é dividido em pequenos pedaços de comprimento dl e somam-se as contribuições de cada um:</p>
+<p class="formula bloco">dB = (μ0/4π) · i · (dl × r̂) / r²</p>
+<p>O simulador usa o resultado exato dessa soma (a integral), em vez de somar os pedacinhos um a um:</p>
+<ul>
+  <li>fio reto e longo: B = μ0·i/(2π·d), em círculos em volta do fio (dentro do fio, com a corrente espalhada por igual, B = μ0·i·d/(2π·R²));</li>
+  <li>espira: a fórmula exata da integral ao longo do círculo, escrita com as integrais elípticas K e E. Com N voltas, é como uma espira com corrente N·i;</li>
+  <li>solenoide: a soma dos campos das N espiras, uma por volta, espalhadas ao longo do comprimento.</li>
+</ul>
+<p>Os testes automáticos do simulador conferem esses resultados com a soma direta dos pedacinhos dl.</p>
+<p>O campo total é a soma vetorial de todas as fontes (superposição).</p>
+<p><strong>Eixos da sonda.</strong> O sensor Hall mede nos eixos da própria sonda: y′ ao longo da haste, para a ponta, e x′ perpendicular a ela, para a direita de quem olha para a ponta. Se a ponta aponta num ângulo φ a partir do eixo x, então <span class="formula">By′ = Bx·cos φ + By·sen φ</span> e <span class="formula">Bx′ = Bx·sen φ − By·cos φ</span>. Com a sonda de pé (φ = 90°), Bx′ = Bx e By′ = By. A intensidade |B| não muda ao girar a sonda.</p>
+`;

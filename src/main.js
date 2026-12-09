@@ -2,6 +2,7 @@ import './estilo.css';
 import { montarInicio } from './paginas/inicio.js';
 import { montarCampoMagnetico } from './modulos/campo-magnetico/simulacao.js';
 import { montarRessonancia } from './modulos/ressonancia/cena.js';
+import { montarMateriais } from './modulos/materiais/cena.js';
 
 /** Rotas simples baseadas em "#", que funcionam no GitHub Pages e offline. */
 const ROTAS = {
@@ -13,6 +14,10 @@ const ROTAS = {
   '#/campo-magnetico/ressonancia': {
     montar: montarRessonancia,
     titulo: 'Ressonância Magnética · Simulador de Eletromagnetismo',
+  },
+  '#/campo-magnetico/materiais': {
+    montar: montarMateriais,
+    titulo: 'Materiais no campo magnético · Simulador de Eletromagnetismo',
   },
 };
 
