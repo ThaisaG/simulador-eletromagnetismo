@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { TEXTO_GAUSSIMETRO } from '../src/modulos/campo-magnetico/info-gaussimetro.js';
 import { MU0, campoTerra } from '../src/modulos/campo-magnetico/fisica.js';
 import { criarFonte } from '../src/modulos/campo-magnetico/fontes.js';
 import { BARRA } from '../src/modulos/campo-magnetico/imas.js';
@@ -280,5 +281,14 @@ describe('Marcas dos eixos do gráfico', () => {
   it('no eixo log, marca as potências de 10', () => {
     expect(marcasLog(0.5, 2000)).toEqual([1, 10, 100, 1000]);
     expect(marcasLog(3, 60)).toEqual([5, 10, 20, 50]);
+  });
+});
+
+describe('"Mais informações": eixos do visor', () => {
+  it('explica que o sensor mede na própria orientação e que |B| não muda', () => {
+    expect(TEXTO_GAUSSIMETRO).toContain('Um sensor real mede o campo em relação à sua própria orientação');
+    expect(TEXTO_GAUSSIMETRO).toContain('girar a sonda muda Bx e By, mas não muda |B|');
+    expect(TEXTO_GAUSSIMETRO).toContain('Eixos da tela');
+    expect(TEXTO_GAUSSIMETRO).toContain('Eixos da sonda');
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Medidas do gaussímetro virtual (sonda com sensor Hall na ponta):
- *  - leitura de Bx, By e |B| nos eixos da sonda;
+ *  - leitura de Bx, By e |B| nos eixos da tela (padrão) ou da sonda;
  *  - unidades: µT, mT e G (gauss);
  *  - medida de |B| ao longo de uma linha (gráfico B × distância), com a
  *    curva teórica dos "dipolos ideais" (B ∝ 1/r³) e dos fios (B ∝ 1/r);
@@ -63,6 +63,37 @@ export function leituraDaSonda(campo, angulo) {
   // na tela, y cresce para baixo; a direção da ponta é (sen a, −cos a)
   const bx = (campo.bx * c + campo.by * s) * T_PARA_UT;
   const by = (campo.bx * s - campo.by * c) * T_PARA_UT;
+  return { bx, by, b: Math.hypot(bx, by) };
+}
+
+/**
+ * Eixos em que o visor mostra Bx e By:
+ *  - 'tela': x para a direita e y para cima, como nos livros (padrão);
+ *  - 'sonda': x perpendicular à haste e y ao longo da haste, para a ponta
+ *    (como um sensor real, que mede em relação à própria orientação).
+ */
+export const EIXOS_VISOR = {
+  tela: {
+    nome: 'da tela',
+    descricao: 'x para a direita, y para cima',
+  },
+  sonda: {
+    nome: 'da sonda',
+    descricao: 'x perpendicular à haste, y ao longo da haste, para a ponta',
+  },
+};
+
+/**
+ * Leitura do gaussímetro nos eixos escolhidos (µT).
+ * @param {{bx:number, by:number}} campo campo no ponto, eixos internos da
+ *   tela (y para baixo), em T
+ * @param {number} angulo giro da sonda (só conta nos eixos da sonda)
+ * @param {'tela'|'sonda'} eixos
+ */
+export function leituraNosEixos(campo, angulo, eixos = 'tela') {
+  if (eixos === 'sonda') return leituraDaSonda(campo, angulo);
+  const bx = campo.bx * T_PARA_UT;
+  const by = -campo.by * T_PARA_UT; // y para cima
   return { bx, by, b: Math.hypot(bx, by) };
 }
 

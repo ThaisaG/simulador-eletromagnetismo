@@ -10,7 +10,7 @@
  */
 
 export const EIXOS =
-  'Eixos: <strong>x para a direita</strong> e <strong>y para cima</strong>. Os ângulos são medidos a partir do eixo x, no sentido anti-horário.';
+  'Eixos da tabela: <strong>x para a direita</strong> e <strong>y para cima</strong> (eixos da tela). Os ângulos são medidos a partir do eixo x, no sentido anti-horário.';
 
 export const FORMULAS_BASICO = `
 <p>O gaussímetro mede o campo magnético na ponta da sonda. Cada fonte (ímã, fio, espira, a Terra) cria seu próprio campo nesse ponto. O campo total é a soma de todos eles, como vetores: esse é o princípio da superposição.</p>
@@ -49,5 +49,5 @@ export const FORMULAS_AVANCADO = `
 </ul>
 <p>Os testes automáticos do simulador conferem esses resultados com a soma direta dos pedacinhos dl.</p>
 <p>O campo total é a soma vetorial de todas as fontes (superposição).</p>
-<p><strong>Eixos da sonda.</strong> O sensor Hall mede nos eixos da própria sonda: y′ ao longo da haste, para a ponta, e x′ perpendicular a ela, para a direita de quem olha para a ponta. Se a ponta aponta num ângulo φ a partir do eixo x, então <span class="formula">By′ = Bx·cos φ + By·sen φ</span> e <span class="formula">Bx′ = Bx·sen φ − By·cos φ</span>. Com a sonda de pé (φ = 90°), Bx′ = Bx e By′ = By. A intensidade |B| não muda ao girar a sonda.</p>
+<p><strong>Eixos da sonda.</strong> O sensor Hall mede nos eixos da própria sonda: y′ ao longo da haste, para a ponta, e x′ perpendicular a ela, para a direita de quem olha para a ponta. Se a ponta aponta num ângulo φ a partir do eixo x, então <span class="formula">By′ = Bx·cos φ + By·sen φ</span> e <span class="formula">Bx′ = Bx·sen φ − By·cos φ</span>. Com a sonda de pé (φ = 90°), Bx′ = Bx e By′ = By. A intensidade |B| não muda ao girar a sonda. O visor usa esses eixos quando o seletor "Eixos" está em "da sonda"; em "da tela" (o padrão), mostra Bx e By com x para a direita e y para cima, como a tabela.</p>
 `;

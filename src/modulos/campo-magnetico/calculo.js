@@ -13,7 +13,7 @@
  */
 import { campoTotal } from './fisica.js';
 import { ehCorrente, montarFontes, nomeDaFonte } from './fontes.js';
-import { UNIDADES, formatarCampo, leituraDaSonda } from './medidas.js';
+import { EIXOS_VISOR, UNIDADES, formatarCampo, leituraNosEixos } from './medidas.js';
 
 const T_PARA_UT = 1e6;
 
@@ -102,13 +102,14 @@ export function decomporCampo(separadas, x, y) {
 
 /**
  * Medida completa na ponta da sonda: parcelas, total e a leitura do visor
- * (µT, eixos da sonda), calculada a partir desse mesmo total.
- * Trocar o sinal de todas as parcelas e somar dá exatamente o oposto da
- * soma, então voltar aos eixos internos (y para baixo) não muda nenhum bit.
+ * (µT, nos eixos escolhidos: 'tela' ou 'sonda'), calculada a partir desse
+ * mesmo total. Trocar o sinal de todas as parcelas e somar dá exatamente o
+ * oposto da soma, então voltar aos eixos internos (y para baixo) não muda
+ * nenhum bit: nos eixos da tela, o visor é exatamente o total da tabela.
  */
-export function medirNaSonda(separadas, x, y, angulo) {
+export function medirNaSonda(separadas, x, y, angulo, eixos = 'tela') {
   const d = decomporCampo(separadas, x, y);
-  const leitura = leituraDaSonda({ bx: d.total.bx, by: -d.total.by }, angulo);
+  const leitura = leituraNosEixos({ bx: d.total.bx, by: -d.total.by }, angulo, eixos);
   return { ...d, leitura };
 }
 
@@ -128,7 +129,7 @@ export const sondaDePe = (angulo) => Math.abs(Math.sin(angulo)) < 1e-9 && Math.c
  * Os valores do visor (`visor`) são formatados exatamente como no
  * mostrador do gaussímetro.
  */
-export function textosDoCalculo(medida, unidade, angulo) {
+export function textosDoCalculo(medida, unidade, angulo, eixos = 'tela') {
   const f = (t) => formatarCampo(t * T_PARA_UT, unidade);
   const simbolo = UNIDADES[unidade].simbolo;
   const linhas = medida.parcelas.map((p) => ({
@@ -157,7 +158,9 @@ export function textosDoCalculo(medida, unidade, angulo) {
     direcao: nulo
       ? 'Campo nulo: não há direção.'
       : `θ = ${graus(Math.atan2(total.by, total.bx))} (a partir do eixo x, no sentido anti-horário)`,
-    sonda: sondaDePe(angulo) ? null : { phi: graus(phi) },
+    // conversão para os eixos da sonda: só com eles escolhidos e a sonda girada
+    sonda: eixos === 'sonda' && !sondaDePe(angulo) ? { phi: graus(phi) } : null,
+    eixos: `${EIXOS_VISOR[eixos].nome} (${EIXOS_VISOR[eixos].descricao})`,
     visor,
   };
 }

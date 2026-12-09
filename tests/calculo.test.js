@@ -2,7 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { MU0, campoTerra, campoTotal } from '../src/modulos/campo-magnetico/fisica.js';
 import { criarFonte, montarFontes } from '../src/modulos/campo-magnetico/fontes.js';
 import { ESPIRA, SOLENOIDE } from '../src/modulos/campo-magnetico/correntes.js';
-import { UNIDADES, formatarCampo, leituraDaSonda } from '../src/modulos/campo-magnetico/medidas.js';
+import {
+  EIXOS_VISOR,
+  UNIDADES,
+  formatarCampo,
+  leituraDaSonda,
+  leituraNosEixos,
+} from '../src/modulos/campo-magnetico/medidas.js';
 import {
   decomporCampo,
   medirNaSonda,
@@ -198,12 +204,12 @@ describe('A tabela soma exatamente o que o visor mostra', () => {
     }
   });
 
-  it('com a sonda girada, o painel mostra a conversão para os eixos da sonda com os números do visor', () => {
+  it('nos eixos da sonda, com ela girada, o painel mostra a conversão com os números do visor', () => {
     const sep = separarFontes(cena(), terra);
     for (const angulo of [-Math.PI / 2, 0.7, 2.5]) {
-      const m = medirNaSonda(sep, 0.05, 0.05, angulo);
+      const m = medirNaSonda(sep, 0.05, 0.05, angulo, 'sonda');
       expect(sondaDePe(angulo)).toBe(false);
-      const t = textosDoCalculo(m, 'mT', angulo);
+      const t = textosDoCalculo(m, 'mT', angulo, 'sonda');
       expect(t.visor.bx).toBe(formatarCampo(m.leitura.bx, 'mT'));
       expect(t.visor.by).toBe(formatarCampo(m.leitura.by, 'mT'));
       // |B| não depende do giro
@@ -216,7 +222,28 @@ describe('A tabela soma exatamente o que o visor mostra', () => {
       expect(m.leitura.by).toBeCloseTo(bx * Math.cos(phi) + by * Math.sin(phi), 9);
     }
     // sonda padrão (ponta para a esquerda): φ = 180°
-    expect(textosDoCalculo(medirNaSonda(sep, 0.05, 0.05, -Math.PI / 2), 'uT', -Math.PI / 2).sonda.phi).toBe('180,0°');
+    expect(
+      textosDoCalculo(medirNaSonda(sep, 0.05, 0.05, -Math.PI / 2, 'sonda'), 'uT', -Math.PI / 2, 'sonda').sonda.phi,
+    ).toBe('180,0°');
+  });
+
+  it('nos eixos da tela (padrão), o visor é o total da tabela em qualquer giro da sonda', () => {
+    const sep = separarFontes(cena(), terra);
+    for (const [x, y] of pontos) {
+      for (const angulo of [-Math.PI / 2, 0, 0.7, 2.5]) {
+        const m = medirNaSonda(sep, x, y, angulo);
+        expect(m.leitura.bx).toBe(m.total.bx * 1e6);
+        expect(m.leitura.by).toBe(m.total.by * 1e6);
+        for (const u of Object.keys(UNIDADES)) {
+          const t = textosDoCalculo(m, u, angulo);
+          expect(t.total.bx).toBe(formatarCampo(m.leitura.bx, u));
+          expect(t.total.by).toBe(formatarCampo(m.leitura.by, u));
+          expect(t.visor.b).toBe(formatarCampo(m.leitura.b, u));
+          expect(t.sonda).toBeNull(); // sem conversão: os eixos já são os da tabela
+          expect(t.eixos).toBe('da tela (x para a direita, y para cima)');
+        }
+      }
+    }
   });
 
   it('o total é o mesmo campo usado no resto da simulação (linhas, bússolas)', () => {
@@ -261,5 +288,62 @@ describe('Linhas da tabela', () => {
     expect(t.linhas).toHaveLength(0);
     expect(t.total.bx).toBe('0 G');
     expect(t.direcao).toMatch(/nulo/);
+  });
+});
+
+describe('Seletor "Eixos: da tela / da sonda"', () => {
+  const ima = () => [criarFonte('barra', 0, 0, 0)]; // horizontal, N à direita
+  // a sonda padrão aponta para a esquerda (para o ímã); outras posições também
+  const giros = [-Math.PI / 2, 0, 0.9, Math.PI, 2.2];
+
+  it('o padrão é "da tela"', () => {
+    const m = medirNaSonda(separarFontes(ima()), 0.1, 0, -Math.PI / 2);
+    expect(m.leitura).toEqual(medirNaSonda(separarFontes(ima()), 0.1, 0, -Math.PI / 2, 'tela').leitura);
+    expect(Object.keys(EIXOS_VISOR)).toEqual(['tela', 'sonda']);
+  });
+
+  it('eixos da tela: ímã com N à direita, sonda no eixo à direita do N → Bx > 0 e By ≈ 0, girando a sonda ou não', () => {
+    for (const angulo of giros) {
+      const l = medirNaSonda(separarFontes(ima()), 0.1, 0, angulo, 'tela').leitura;
+      expect(l.bx).toBeGreaterThan(0);
+      expect(Math.abs(l.by)).toBeLessThan(1e-9 * l.bx);
+    }
+  });
+
+  it('eixos da tela: sonda acima do centro → Bx < 0 e By ≈ 0', () => {
+    for (const angulo of giros) {
+      const l = medirNaSonda(separarFontes(ima()), 0, -0.1, angulo, 'tela').leitura;
+      expect(l.bx).toBeLessThan(0);
+      expect(Math.abs(l.by)).toBeLessThan(1e-9 * Math.abs(l.bx));
+    }
+  });
+
+  it('eixos da sonda: girar muda Bx e By, mas não |B|', () => {
+    const leituras = giros.map((a) => medirNaSonda(separarFontes(ima()), 0.1, 0, a, 'sonda').leitura);
+    const b0 = leituras[0].b;
+    for (const l of leituras) expect(l.b).toBeCloseTo(b0, 9);
+    // ponta para a esquerda (padrão): o campo, para a direita, fica em −y da sonda
+    expect(leituras[0].by).toBeCloseTo(-b0, 9);
+    expect(Math.abs(leituras[0].bx)).toBeLessThan(1e-9 * b0);
+    // ponta para cima: eixos da sonda = eixos da tela
+    expect(leituras[1].bx).toBeCloseTo(b0, 9);
+    // os componentes realmente mudam com o giro
+    expect(new Set(leituras.map((l) => l.bx.toFixed(3))).size).toBeGreaterThan(2);
+  });
+
+  it('com a sonda de pé, os dois modos mostram o mesmo', () => {
+    const campo = { bx: 3e-5, by: -4e-5 };
+    const a = leituraNosEixos(campo, 0, 'tela');
+    const b = leituraNosEixos(campo, 0, 'sonda');
+    expect(b.bx).toBeCloseTo(a.bx, 12);
+    expect(b.by).toBeCloseTo(a.by, 12);
+    expect(a.by).toBeCloseTo(40, 9); // y da tela para cima
+  });
+
+  it('o painel diz qual convenção está em uso', () => {
+    const m = medirNaSonda(separarFontes(ima()), 0.1, 0, 0.9, 'sonda');
+    const t = textosDoCalculo(m, 'uT', 0.9, 'sonda');
+    expect(t.eixos).toBe('da sonda (x perpendicular à haste, y ao longo da haste, para a ponta)');
+    expect(t.sonda).not.toBeNull();
   });
 });
