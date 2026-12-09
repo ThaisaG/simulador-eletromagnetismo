@@ -86,6 +86,7 @@ import {
 import { COR_TOTAL, medirNaSonda, separarFontes, textosDoCalculo } from './calculo.js';
 import { EIXOS, FORMULAS_AVANCADO, FORMULAS_BASICO } from './textos-calculo.js';
 import { TEXTO_GAUSSIMETRO } from './info-gaussimetro.js';
+import { aoCarregarFontes } from '../../fontes.js';
 
 /** Largura (em metros) da menor dimensão visível da tela. */
 const LARGURA_VISIVEL = 0.3;
@@ -2100,10 +2101,16 @@ export function montarCampoMagnetico(raiz) {
   const observador = new ResizeObserver(() => redimensionar());
   observador.observe(canvas.parentElement);
   redimensionar();
+  // o texto dos desenhos (gaussímetro, rótulos) troca para a Nunito quando ela chega
+  const pararFontes = aoCarregarFontes(() => {
+    camadaValida = false;
+    pedirDesenho();
+  });
 
   // função de limpeza, chamada ao sair da página
   return () => {
     desmontado = true;
+    pararFontes();
     observador.disconnect();
     grafico.destruir();
     fecharInfo();

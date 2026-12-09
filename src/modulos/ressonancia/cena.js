@@ -4,6 +4,7 @@
  *  - Aula: cinco etapas, com "Anterior" e "Próxima etapa";
  *  - Livre: todos os controles liberados.
  */
+import { aoCarregarFontes } from '../../fontes.js';
 import {
   B0,
   DURACAO_PULSO,
@@ -352,7 +353,7 @@ export function montarRessonancia(raiz) {
     g.addColorStop(1, corDaFrequencia(1, 0.9));
     ctx.fillStyle = g;
     ctx.fillRect(fatia.x + 8, y - 4, fatia.w - 16, 4);
-    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.font = 'bold 10px Nunito, system-ui, sans-serif';
     ctx.fillStyle = '#37474f';
     ctx.textBaseline = 'bottom';
     ctx.textAlign = 'left';
@@ -376,7 +377,7 @@ export function montarRessonancia(raiz) {
       : [{ nome: 'sinal', cor: '#1d1d1d', pontos: pontos('sinal') }];
     ctx.save();
     ctx.translate(g.x, g.y);
-    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.font = 'bold 12px Nunito, system-ui, sans-serif';
     ctx.fillStyle = '#37474f';
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
@@ -573,9 +574,11 @@ export function montarRessonancia(raiz) {
   irParaEtapa(0);
   redimensionar();
   iniciarAnimacao();
+  const pararFontes = aoCarregarFontes(() => redesenhar());
 
   return () => {
     desmontado = true;
+    pararFontes();
     observador.disconnect();
     fecharInfo();
     raiz.removeEventListener('click', aoClicar);

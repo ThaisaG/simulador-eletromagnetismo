@@ -84,7 +84,7 @@ export function desenharGrafico(ctx, g) {
   ctx.save();
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, largura, altura);
-  ctx.font = '11px system-ui, sans-serif';
+  ctx.font = '11px Nunito, system-ui, sans-serif';
   ctx.fillStyle = '#333';
 
   const fx = g.faixaX ? { ...g.faixaX } : faixa(series, 'x', log);
@@ -93,7 +93,7 @@ export function desenharGrafico(ctx, g) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#666';
-    ctx.font = '13px system-ui, sans-serif';
+    ctx.font = '13px Nunito, system-ui, sans-serif';
     ctx.fillText(g.vazio ?? 'Sem dados ainda.', largura / 2, altura / 2);
     ctx.restore();
     return;
@@ -197,7 +197,7 @@ export function desenharGrafico(ctx, g) {
 
   // legenda
   ctx.save();
-  ctx.font = '11px system-ui, sans-serif';
+  ctx.font = '11px Nunito, system-ui, sans-serif';
   ctx.textBaseline = 'middle';
   let y = topo + 9;
   for (const s of series) {
