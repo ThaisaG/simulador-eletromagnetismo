@@ -315,7 +315,7 @@ function corpoFerradura(ctx, ima, escala) {
 /** Letras N e S dos polos (sempre "em pé"). */
 function desenharLetras(ctx, ima, letras, verDentro) {
   const fora = letras.fora || verDentro;
-  ctx.font = `bold ${Math.max(fora ? 10 : 11, Math.round(letras.tamanho))}px system-ui, sans-serif`;
+  ctx.font = `bold ${Math.max(fora ? 10 : 11, Math.round(letras.tamanho))}px Nunito, system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (fora) {
@@ -480,7 +480,7 @@ export function desenharRegua(ctx, zero, angulo, comprimentoCm, escala) {
 
   ctx.strokeStyle = '#3b3b3b';
   ctx.fillStyle = '#3b3b3b';
-  ctx.font = '600 11px system-ui, sans-serif';
+  ctx.font = '600 11px Nunito, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   const tamanhos = { grande: 14, media: 9, pequena: 5 };
@@ -528,9 +528,9 @@ export function desenharNorte(ctx, x, y) {
   ctx.fillStyle = CORES.texto;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.font = 'bold 12px Nunito, system-ui, sans-serif';
   ctx.fillText('N', x, y - 25);
-  ctx.font = '600 10px system-ui, sans-serif';
+  ctx.font = '600 10px Nunito, system-ui, sans-serif';
   ctx.fillText('Norte', x, y + 26);
   ctx.restore();
 }
@@ -572,7 +572,7 @@ export function desenharBussolaAvulsa(ctx, p, raio, angulo, selecionada) {
     ctx.lineTo(p.x + (raio - 8) * Math.cos(a), p.y + (raio - 8) * Math.sin(a));
   }
   ctx.stroke();
-  ctx.font = 'bold 8px system-ui, sans-serif';
+  ctx.font = 'bold 8px Nunito, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#555';
@@ -610,7 +610,7 @@ export function desenharBussolaAvulsa(ctx, p, raio, angulo, selecionada) {
 /** Aviso curto (duas linhas) logo abaixo da bússola, sempre dentro da tela. */
 export function desenharAvisoBussola(ctx, p, raio, largura, altura, linhas) {
   ctx.save();
-  ctx.font = '600 12px system-ui, sans-serif';
+  ctx.font = '600 12px Nunito, system-ui, sans-serif';
   const w = Math.max(...linhas.map((l) => ctx.measureText(l).width)) + 16;
   const h = linhas.length * 16 + 10;
   let x = Math.max(4, Math.min(largura - w - 4, p.x - w / 2));
@@ -743,7 +743,7 @@ export function desenharCorrente(ctx, obj, centro, escala, selecionado, medidas)
   ctx.stroke();
   // letras N e S nas pontas, por dentro: o solenoide é como um ímã em barra
   const tam = Math.max(11, Math.min(16, Math.round(a * 0.6)));
-  ctx.font = `bold ${tam}px system-ui, sans-serif`;
+  ctx.font = `bold ${tam}px Nunito, system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const [x, nome] of [[L / 2 - tam * 0.8, saindo ? 'N' : 'S'], [-L / 2 + tam * 0.8, saindo ? 'S' : 'N']]) {
@@ -826,13 +826,13 @@ export function desenharEixosVisor(ctx, k, eixos, angulo) {
     ctx.lineTo(fim.x, fim.y);
     ctx.stroke();
     desenharSeta(ctx, fim, { x: fim.x + e.x, y: fim.y + e.y }, 4.5);
-    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.font = 'bold 10px Nunito, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(nome, o.x + e.x * (L + 5), o.y + e.y * (L + 5));
   }
   ctx.fillStyle = '#263238';
-  ctx.font = 'bold 11px system-ui, sans-serif';
+  ctx.font = 'bold 11px Nunito, system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(eixos === 'sonda' ? 'Eixos da sonda ⇄' : 'Eixos da tela ⇄', k.x + k.h + 6, k.y + k.h / 2 + 0.5);
@@ -978,7 +978,7 @@ export function desenharMostrador(ctx, x, y, m) {
   ctx.stroke();
   // nome
   ctx.fillStyle = '#263238';
-  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.font = 'bold 12px Nunito, system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(m.titulo, x + 8, y + 12.5);
@@ -1007,17 +1007,17 @@ export function desenharMostrador(ctx, x, y, m) {
   if (m.linhas) {
     m.linhas.forEach((l, i) => {
       const yy = y + 24 + 4 + 16 * (i + 0.5);
-      ctx.font = `bold 12px system-ui, sans-serif`;
+      ctx.font = `bold 12px Nunito, Nunito, system-ui, sans-serif`;
       ctx.fillStyle = l.cor ?? '#1b2a1b';
       ctx.textAlign = 'left';
       ctx.fillText(l.rotulo, x + 11, yy);
-      ctx.font = `bold 13px ui-monospace, Menlo, Consolas, monospace`;
+      ctx.font = `bold 13px Nunito, system-ui, sans-serif`;
       ctx.fillStyle = '#1b2a1b';
       ctx.textAlign = 'right';
       ctx.fillText(l.valor, x + w - 11, yy);
     });
   } else {
-    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.font = 'bold 12px Nunito, system-ui, sans-serif';
     ctx.fillStyle = '#1b2a1b';
     ctx.textAlign = 'center';
     ctx.fillText(m.aviso ?? '', x + w / 2, y + 52);
@@ -1025,7 +1025,7 @@ export function desenharMostrador(ctx, x, y, m) {
   // eixos em uso: pequenos eixos x e y e o nome da convenção
   desenharEixosVisor(ctx, partes.eixos, m.eixos ?? 'tela', m.angulo ?? 0);
   // seletor de unidade
-  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.font = 'bold 12px Nunito, system-ui, sans-serif';
   ctx.textAlign = 'center';
   for (const [i, b] of partes.unidades.entries()) {
     const ligado = b.unidade === m.unidade;
@@ -1073,7 +1073,7 @@ export function desenharLinhaMedida(ctx, a, b, pxPorCm) {
     }
     ctx.stroke();
   }
-  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.font = 'bold 12px Nunito, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const [p, nome] of [[a, 'A'], [b, 'B']]) {
@@ -1196,7 +1196,7 @@ export function desenharForcaIma(ctx, p, fx, fy, tau) {
     desenharSeta(ctx, fim, { x: fim.x + ux, y: fim.y + uy }, 10);
     // o valor, depois da ponta
     const texto = textoNewton(F);
-    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.font = 'bold 12px Nunito, system-ui, sans-serif';
     ctx.textAlign = ux >= 0 ? 'left' : 'right';
     ctx.textBaseline = 'middle';
     const tx = fim.x + ux * 8 + (ux >= 0 ? 2 : -2);

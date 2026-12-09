@@ -91,7 +91,7 @@ function seta(ctx, x0, y0, x1, y1, cor, largura = 2, ponta = 7) {
 export function desenharAparelho(ctx, a, e) {
   const { carcaca, tunel, fatia, parede } = geometriaAparelho(a);
   ctx.save();
-  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.font = 'bold 12px Nunito, system-ui, sans-serif';
   ctx.fillStyle = '#37474f';
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
@@ -170,7 +170,7 @@ export function desenharAparelho(ctx, a, e) {
     const filas = [tunel.y + (fatia.y - tunel.y) / 2, fatia.y + fatia.h + (tunel.y + tunel.h - fatia.y - fatia.h) / 2];
     const nSetas = Math.max(3, Math.floor(tunel.w / 90));
     // rótulo "B0 = …" no começo da fila de cima; as setas desviam dele
-    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.font = 'bold 13px Nunito, system-ui, sans-serif';
     const rotulo = `B0 = ${e.textoB0}`;
     const fimRotulo = tunel.x + 6 + ctx.measureText(rotulo).width + 8;
     for (const y of filas) {
@@ -213,7 +213,7 @@ export function desenharFatia(ctx, fatia, doisTecidos) {
   ctx.strokeStyle = '#c49a7e';
   ctx.lineWidth = 2;
   ctx.stroke();
-  ctx.font = 'bold 11px system-ui, sans-serif';
+  ctx.font = 'bold 11px Nunito, system-ui, sans-serif';
   ctx.fillStyle = '#6d4c41';
   ctx.textBaseline = 'top';
   if (doisTecidos) {
@@ -319,7 +319,7 @@ export function desenharB1(ctx, x, y, comprimento, fase) {
   ctx.arc(x, y, 3, 0, Math.PI * 2);
   ctx.fillStyle = COR.b1;
   ctx.fill();
-  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.font = 'bold 12px Nunito, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   ctx.fillText('B1', x, y + comprimento + 4);
@@ -329,7 +329,7 @@ export function desenharB1(ctx, x, y, comprimento, fase) {
 /** Bobina receptora (espiras vistas de lado), com o fio até o gráfico. */
 export function desenharBobinaReceptora(ctx, r, paisagem, sinal) {
   ctx.save();
-  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.font = 'bold 12px Nunito, system-ui, sans-serif';
   ctx.fillStyle = '#37474f';
   ctx.textBaseline = 'top';
   ctx.textAlign = paisagem ? 'left' : 'center';

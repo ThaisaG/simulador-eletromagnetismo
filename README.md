@@ -554,6 +554,10 @@ outras coisas:
 
 - HTML5 Canvas 2D e JavaScript puro, empacotados com [Vite](https://vite.dev).
 - PWA (funciona offline) com [vite-plugin-pwa](https://vite-pwa-org.netlify.app).
+- Fontes [Fredoka](https://github.com/hafontia/Fredoka-One) (títulos) e
+  [Nunito](https://github.com/googlefonts/nunitofont) (resto do texto), guardadas no
+  projeto em WOFF2 (`src/fontes`, licença SIL OFL 1.1) e incluídas no cache
+  offline; símbolos que não existem nelas (⊙, ⊗, Φ, ε, ω) usam a fonte do sistema.
 - Testes com [Vitest](https://vitest.dev).
 - Publicação automática no GitHub Pages pelo GitHub Actions
   (`.github/workflows/publicar.yml`).
@@ -565,6 +569,8 @@ index.html                         página principal
 public/                            ícones do aplicativo
 src/main.js                        navegação entre as páginas
 src/estilo.css                     aparência
+src/fontes.js                      redesenha os canvas quando as fontes terminam de carregar
+src/fontes/                        arquivos das fontes (WOFF2) e licenças
 src/paginas/inicio.js              página inicial com os módulos
 src/modulos/campo-magnetico/       módulo Campo Magnético
   fisica.js                        cálculo do campo (dipolo, polo, Terra, soma)

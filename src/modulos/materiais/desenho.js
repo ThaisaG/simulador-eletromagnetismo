@@ -56,7 +56,7 @@ function seta(ctx, x0, y0, x1, y1, cor, largura = 2, ponta = 7) {
 
 function texto(ctx, t, x, y, { cor = CORES.texto, tamanho = 12, peso = '600', alinhar = 'center', base = 'middle', contorno = true } = {}) {
   ctx.save();
-  ctx.font = `${peso} ${tamanho}px system-ui, sans-serif`;
+  ctx.font = `${peso} ${tamanho}px Nunito, system-ui, sans-serif`;
   ctx.textAlign = alinhar;
   ctx.textBaseline = base;
   if (contorno) {
@@ -484,7 +484,7 @@ export function desenharGaussimetro(ctx, p, linhas, selecionada) {
   ctx.fill();
   // leitura
   const fim = { x: p.x + dx * (haste + cabo) + 8, y: p.y - dx * (haste + cabo) - 6 };
-  ctx.font = '600 12px system-ui, sans-serif';
+  ctx.font = '600 12px Nunito, system-ui, sans-serif';
   const w = Math.max(...linhas.map((l) => ctx.measureText(l).width)) + 14;
   const h = 8 + 16 * linhas.length;
   let x = fim.x;
