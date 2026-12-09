@@ -11,15 +11,16 @@
  * economizar bateria em celulares simples.
  */
 import { campoTerra, campoTotal, modulo } from './fisica.js';
-import { TIPOS, comprimentoDaBarra } from './imas.js';
+import { TIPOS, ehPedaco } from './imas.js';
 import {
-  MENSAGEM_QUEBRAR,
+  CORTES,
   TEXTO_DOMINIOS,
+  cortesDoIma,
+  nomeDoPedaco,
   pedacosDoGrupo,
-  podeQuebrar,
-  posicoesAfastadas,
+  podeCortar,
   posicoesParaJuntar,
-  quebrarAoMeio,
+  quebrar,
   unirPedacos,
 } from './quebrar.js';
 import {
@@ -59,7 +60,9 @@ import {
   desenharBussolaAvulsa,
   desenharFioSonda,
   desenharCorrente,
+  desenharIconeDoCorte,
   desenharIma,
+  desenharLinhaDoCorte,
   desenharLinhaMedida,
   desenharLinhas,
   desenharMostrador,
@@ -94,7 +97,6 @@ const TEMPO_MAX_LINHAS = 40;
 const formatoInteiro = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 const formatoForca = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const formatoMomento = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
-const formatoCm = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 /** Duração (s) das animações de quebrar (afastar) e de juntar os pedaços. */
 const DURACAO_AFASTAR = 0.45;
 const DURACAO_JUNTAR = 0.8;
@@ -168,8 +170,13 @@ export function montarCampoMagnetico(raiz) {
             <input type="range" min="0.1" max="3" step="0.05" value="1" data-acao="forca-ima">
             <output data-saida="forca-ima">1,0 A·m²</output>
           </label>
-          <div class="acoes-barra" data-para="barra">
-            <button type="button" class="botao pequeno" data-acao="quebrar">✂<span> Quebrar ao meio</span></button>
+          <div class="acoes-barra cortes" data-para="quebrar" role="group" aria-label="Quebrar o ímã">
+            <span class="rotulo-cortes curto" aria-hidden="true">✂ Cortar:</span>
+            ${Object.entries(CORTES)
+              .map(([corte, c]) => `<button type="button" class="botao pequeno botao-corte" data-acao="quebrar" data-corte="${corte}" aria-label="${c.rotulo}"><canvas class="icone-corte" aria-hidden="true"></canvas><span class="longo">${c.rotulo}</span><span class="curto" aria-hidden="true">${c.curto}</span></button>`)
+              .join('')}
+          </div>
+          <div class="acoes-barra" data-para="quebrar">
             <button type="button" class="botao pequeno" data-para="juntar" data-acao="juntar">🧲<span> Juntar</span></button>
             <button type="button" class="botao pequeno secundario" data-acao="ver-dentro" aria-pressed="false">🔍<span> Ver por dentro</span></button>
           </div>
@@ -316,7 +323,7 @@ export function montarCampoMagnetico(raiz) {
   const avisoFerramenta = $('.aviso-ferramenta');
   const avisoIma = $('.aviso-ima');
   const textoAvisoIma = $('[data-saida="aviso-ima"]');
-  const botaoQuebrar = $('[data-acao="quebrar"]');
+  const botoesCorte = raiz.querySelectorAll('[data-acao="quebrar"]');
   const saidaLeitura = $('[data-saida="leitura"]');
   const botoesMenu = raiz.querySelectorAll('[data-menu]');
   const painelGrafico = $('.painel-grafico');
@@ -342,7 +349,7 @@ export function montarCampoMagnetico(raiz) {
     regua: { visivel: false, x: -0.1, y: 0.09, angulo: 0 },
     incluirTerra: true, // o gaussímetro mede também o campo da Terra (se ligado)
     linhaMedida: null, // { a: {x, y}, b: {x, y} } em metros
-    verDentro: false, // mostra os domínios magnéticos dentro das barras
+    verDentro: false, // mostra os domínios magnéticos dentro dos ímãs
     calculoId: null, // gaussímetro do painel "Como é calculado?" (ou null)
     vetores: false, // diagrama de vetores na ponta das sondas
     vetoresJaLigado: false, // o painel liga o diagrama na primeira vez que abre
@@ -361,6 +368,7 @@ export function montarCampoMagnetico(raiz) {
   let animando = false; // há agulhas de bússola em movimento?
   let ferramentaLinha = false; // esperando o arraste que traça a linha de medida
   let transicao = null; // pedaços de ímã se movendo sozinhos (quebrar, juntar)
+  let previaCorte = null; // corte cuja linha tracejada aparece sobre o ímã
   // Camada fixa: tudo o que não muda enquanto só as agulhas se mexem
   // (fundo, linhas, grade, ímãs, régua). É redesenhada só quando algo muda.
   const camadaFixa = document.createElement('canvas');
@@ -668,6 +676,9 @@ export function montarCampoMagnetico(raiz) {
       if (ehCorrente(ima.tipo)) desenharCorrente(ctx, ima, centro, escala, ima === sel, MEDIDAS_CORRENTES);
       else desenharIma(ctx, ima, centro, escala, ima === sel, { verDentro: estado.verDentro });
     }
+    if (sel && previaCorte && !transicao && cortesDoIma(sel).includes(previaCorte)) {
+      desenharLinhaDoCorte(ctx, sel, paraTela(sel.x, sel.y), escala, previaCorte);
+    }
     if (sel && podeGirar(sel)) {
       const c = paraTela(sel.x, sel.y);
       const d = alcanceDaFonte(sel) * escala;
@@ -946,8 +957,8 @@ export function montarCampoMagnetico(raiz) {
     const vale = {
       girar: (!!ima && podeGirar(ima)) || !!gaussimetro,
       ima: !!ima && !corrente,
-      barra: ima?.tipo === 'barra',
-      juntar: ima?.tipo === 'barra' && pedacosDoGrupo(estado.imas, ima).length > 1,
+      quebrar: !!ima && !corrente,
+      juntar: !!ima && !corrente && pedacosDoGrupo(estado.imas, ima).length > 1,
       corrente,
       voltas: corrente && ima.tipo !== 'fio',
       solenoide: corrente && ima.tipo === 'solenoide',
@@ -960,10 +971,7 @@ export function montarCampoMagnetico(raiz) {
     if (ima) {
       const iguais = estado.imas.filter((i) => i.tipo === ima.tipo);
       const numero = iguais.length > 1 ? ` ${iguais.indexOf(ima) + 1}` : '';
-      nomeIma.textContent =
-        ima.fracao !== undefined
-          ? `Pedaço de ímã (${formatoCm.format(comprimentoDaBarra(ima) * 100)} cm)`
-          : `${nomeDaFonte(ima)}${numero}`;
+      nomeIma.textContent = ehPedaco(ima) ? nomeDoPedaco(ima) : `${nomeDaFonte(ima)}${numero}`;
       if (corrente) {
         const v = TIPOS_CORRENTE[ima.tipo].voltas;
         if (v) {
@@ -1003,10 +1011,28 @@ export function montarCampoMagnetico(raiz) {
   }
 
   // ---- Quebrar o ímã, juntar os pedaços e ver por dentro ----
+  /**
+   * Botões de corte do ímã selecionado: só os que valem para ele, cada um
+   * com um ícone do ímã e a linha tracejada do corte.
+   */
   function atualizarBotaoQuebrar(ima) {
-    const { pode, motivo } = podeQuebrar(ima, estado.imas.length);
-    botaoQuebrar.disabled = !pode || !!transicao;
-    botaoQuebrar.title = motivo;
+    const validos = cortesDoIma(ima);
+    for (const botao of botoesCorte) {
+      const corte = botao.dataset.corte;
+      botao.hidden = !validos.includes(corte);
+      if (botao.hidden) continue;
+      const { pode, motivo } = podeCortar(ima, corte, estado.imas.length);
+      botao.disabled = !pode || !!transicao;
+      botao.title = motivo || CORTES[corte].rotulo;
+      desenharIconeDoCorte(botao.querySelector('canvas'), ima, corte);
+    }
+  }
+
+  /** Mostra (ou esconde, com null) a linha do corte sobre o ímã. */
+  function mostrarPreviaCorte(corte) {
+    if (previaCorte === corte) return;
+    previaCorte = corte;
+    pedirDesenho();
   }
 
   /** Aviso sobre o ímã (embaixo da tela, acima do gráfico se aberto). */
@@ -1058,19 +1084,19 @@ export function montarCampoMagnetico(raiz) {
     pedirDesenho();
   }
 
-  function quebrarSelecionado() {
+  function quebrarSelecionado(corte) {
     const ima = selecionado();
-    if (transicao || !podeQuebrar(ima, estado.imas.length).pode) return;
-    const pedacos = quebrarAoMeio(ima, novoIdDeFonte);
+    if (transicao || !podeCortar(ima, corte, estado.imas.length).pode) return;
+    const { pedacos, afastar, mensagem } = quebrar(ima, corte, novoIdDeFonte);
+    previaCorte = null;
     const i = estado.imas.indexOf(ima);
     estado.imas.splice(i, 1, ...pedacos);
-    // continua selecionado o pedaço do lado Sul (pode ser quebrado de novo)
+    // fica selecionado o primeiro pedaço (pode ser quebrado de novo)
     selecionar({ tipo: 'ima', id: pedacos[0].id });
     campoMudou();
-    mostrarAviso(MENSAGEM_QUEBRAR, 'quebrar');
-    const alvos = posicoesAfastadas(pedacos);
+    mostrarAviso(mensagem, 'quebrar');
     animarPara(
-      pedacos.map((obj, k) => ({ obj, para: alvos[k] })),
+      pedacos.map((obj, k) => ({ obj, para: afastar[k] })),
       DURACAO_AFASTAR,
     );
     atualizarBotaoQuebrar(pedacos[0]);
@@ -1082,12 +1108,13 @@ export function montarCampoMagnetico(raiz) {
     const pedacos = pedacosDoGrupo(estado.imas, ancora);
     if (pedacos.length < 2) return;
     const { alvos } = posicoesParaJuntar(pedacos, ancora);
-    botaoQuebrar.disabled = true;
+    for (const b of botoesCorte) b.disabled = true;
     animarPara(
       pedacos.filter((p) => p !== ancora).map((obj) => ({ obj, para: alvos.get(obj) })),
       DURACAO_JUNTAR,
       () => {
         const unido = unirPedacos(pedacos, ancora, novoIdDeFonte());
+        if (!unido) return; // faltam pedaços: ficam encaixados, mas separados
         const primeiro = Math.min(...pedacos.map((p) => estado.imas.indexOf(p)));
         estado.imas = estado.imas.filter((i) => !pedacos.includes(i));
         estado.imas.splice(primeiro, 0, unido);
@@ -1556,7 +1583,7 @@ export function montarCampoMagnetico(raiz) {
     else if (acao === 'girar-dir') girar(1);
     else if (acao === 'inverter') inverterCorrente();
     else if (acao === 'remover') removerSelecionado();
-    else if (acao === 'quebrar') quebrarSelecionado();
+    else if (acao === 'quebrar') quebrarSelecionado(botao.dataset.corte);
     else if (acao === 'juntar') juntarSelecionado();
     else if (acao === 'ver-dentro') alternarVerDentro();
     else if (acao === 'fechar-aviso') esconderAviso();
@@ -1838,6 +1865,12 @@ export function montarCampoMagnetico(raiz) {
   });
 
   raiz.addEventListener('click', aoClicar);
+  for (const b of botoesCorte) {
+    b.addEventListener('pointerenter', () => mostrarPreviaCorte(b.dataset.corte));
+    b.addEventListener('pointerleave', () => mostrarPreviaCorte(null));
+    b.addEventListener('focus', () => mostrarPreviaCorte(b.dataset.corte));
+    b.addEventListener('blur', () => mostrarPreviaCorte(null));
+  }
   document.addEventListener('pointerdown', aoTocarFora);
   document.addEventListener('keydown', aoTeclarNaPagina);
   canvas.addEventListener('pointerdown', aoPressionar);

@@ -4,6 +4,8 @@
  * As fórmulas correspondem ao que o código calcula:
  *  - ímã em barra e ímã em disco: dipolo pontual no centro (fisica.js);
  *  - ímã em ferradura: dois polos, Norte e Sul, nas pontas (imas.js);
+ *  - pedaços de ímã quebrado (quebrar.js): barra e metade de disco são
+ *    dipolos no centro do pedaço; pedaço de ferradura, polos nas faces;
  *  - fio, espira e solenoide: resultados exatos da lei de Biot–Savart
  *    (biot-savart.js);
  *  - Terra: campo uniforme, para o norte (para cima na tela).
@@ -20,7 +22,8 @@ export const FORMULAS_BASICO = `
   <li>Ímã, bem longe dele, sobre o eixo que passa pelos polos: <span class="formula">B = (μ0/4π) · 2m / r³</span></li>
   <li>Ímã, bem longe dele, na direção perpendicular a esse eixo, passando pelo centro: <span class="formula">B = (μ0/4π) · m / r³</span><br>
   (m é a força do ímã, o momento magnético, em A·m², e r é a distância até o centro do ímã. Repare: o campo cai muito rápido. Dobrando a distância, ele fica 8 vezes menor.)<br>
-  <em>No simulador:</em> o ímã em barra e o ímã em disco são tratados como um ímã pontual (dipolo) no centro, então essas duas fórmulas valem a qualquer distância. O ímã em ferradura é tratado como dois polos, Norte e Sul, nas pontas dos braços, e cada polo cria um campo <span class="formula">B = (μ0/4π) · q / r²</span> (q é a "carga magnética" do polo, em A·m). Bem longe, a ferradura também segue as fórmulas acima.</li>
+  <em>No simulador:</em> o ímã em barra e o ímã em disco são tratados como um ímã pontual (dipolo) no centro, então essas duas fórmulas valem a qualquer distância. O ímã em ferradura é tratado como dois polos, Norte e Sul, nas pontas dos braços, e cada polo cria um campo <span class="formula">B = (μ0/4π) · q / r²</span> (q é a "carga magnética" do polo, em A·m). Bem longe, a ferradura também segue as fórmulas acima.<br>
+  <em>Ímã quebrado:</em> cada pedaço segue o mesmo modelo, com força proporcional ao seu tamanho. Um pedaço de barra e a metade de um disco são dipolos no centro do pedaço; um pedaço de ferradura tem um polo em cada face das suas pontas (na face do corte, o polo novo).</li>
   <li>Fio reto e longo com corrente: <span class="formula">B = μ0 · i / (2π · d)</span><br>
   (d é a distância até o centro do fio.)</li>
   <li>Centro de uma espira circular com N voltas: <span class="formula">B = μ0 · N · i / (2R)</span><br>
@@ -39,6 +42,7 @@ export const FORMULAS_AVANCADO = `
 <p><strong>Ímã em ferradura.</strong> É modelado como dois polos magnéticos pontuais nas pontas dos braços: Norte (+q) e Sul (−q). Cada polo cria</p>
 <p class="formula bloco">B = (μ0/4π) · q · r̂ / r²</p>
 <p>(saindo do polo Norte e entrando no Sul). Para o campo não ficar concentrado num só ponto, cada polo é dividido em 3 pontos ao longo da face da ponta, 3 mm para dentro do ímã. A distância entre os polos é d = 4 cm, e a "carga" total de cada polo é q = m/d. Longe da ferradura, o par de polos equivale a um dipolo de momento m = q·d.</p>
+<p><strong>Ímã quebrado.</strong> O ímã é magnetizado por igual, então um pedaço tem a mesma magnetização e um momento proporcional ao seu volume. Um pedaço de barra é um dipolo no centro dele; a metade de um disco, um dipolo no centro de massa da metade, a 4R/(3π) do centro do disco. Um pedaço de ferradura é magnetizado ao longo da linha central e tem um polo em cada face das pontas: a "carga" do polo é a magnetização vezes a área da face, por isso não depende do comprimento do pedaço (um pedaço com metade da espessura tem q/2). Nas faces de um corte, o polo fica bem na face: dois pedaços encostados têm ali um N e um S no mesmo lugar, que se cancelam, e juntos valem o ímã inteiro.</p>
 <p><strong>Fios, espiras e solenoides.</strong> Valem pela lei de Biot–Savart: o condutor é dividido em pequenos pedaços de comprimento dl e somam-se as contribuições de cada um:</p>
 <p class="formula bloco">dB = (μ0/4π) · i · (dl × r̂) / r²</p>
 <p>O simulador usa o resultado exato dessa soma (a integral), em vez de somar os pedacinhos um a um:</p>

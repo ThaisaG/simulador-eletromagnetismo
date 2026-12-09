@@ -2,8 +2,18 @@
  * Funções de desenho no Canvas 2D (sem física aqui).
  * Coordenadas em pixels de tela, exceto quando indicado.
  */
-import { BARRA, DISCO, FERRADURA, amostrarContorno, comprimentoDaBarra } from './imas.js';
-import { dominiosDaBarra } from './quebrar.js';
+import {
+  DISCO,
+  amostrarContorno,
+  caminhoDaFerradura,
+  chaveDaForma,
+  comprimentoDaBarra,
+  contornoLocal,
+  larguraDaBarra,
+  pontoDaFerradura,
+  trechoDaFerradura,
+} from './imas.js';
+import { dominiosDoIma, linhaDoCorte } from './quebrar.js';
 import { marcasRegua } from './regua.js';
 
 export const CORES = {
@@ -127,13 +137,14 @@ function letra(ctx, texto, x, y, angulo) {
 const contornosSelecao = {};
 
 /**
- * Desenha um ímã.
+ * Desenha um ímã (ou um pedaço de ímã quebrado).
  * @param {object} ima
  * @param {{x:number,y:number}} centro posição do ímã em pixels
  * @param {number} escala pixels por metro
  * @param {boolean} selecionado
- * @param {{verDentro?: boolean}} [opcoes] verDentro: mostra os domínios
- *   magnéticos (setinhas do Sul para o Norte) dentro da barra
+ * @param {{verDentro?: boolean, semLetras?: boolean, semSombra?: boolean}} [opcoes]
+ *   verDentro: mostra os domínios magnéticos (setinhas do Sul para o
+ *   Norte) dentro do ímã; semLetras/semSombra: para os ícones pequenos
  */
 export function desenharIma(ctx, ima, centro, escala, selecionado, opcoes = {}) {
   ctx.save();
@@ -141,9 +152,8 @@ export function desenharIma(ctx, ima, centro, escala, selecionado, opcoes = {}) 
   ctx.rotate(ima.angulo);
 
   if (selecionado) {
-    const comp = ima.tipo === 'barra' ? comprimentoDaBarra(ima) : 0;
-    const chave = `${ima.tipo}:${comp}`;
-    contornosSelecao[chave] ??= amostrarContorno(ima.tipo, 0.004, 160, comp || undefined);
+    const chave = chaveDaForma(ima);
+    contornosSelecao[chave] ??= amostrarContorno(ima, 0.004, 160);
     ctx.beginPath();
     for (const p of contornosSelecao[chave]) ctx.lineTo(p.x * escala, p.y * escala);
     ctx.closePath();
@@ -156,96 +166,163 @@ export function desenharIma(ctx, ima, centro, escala, selecionado, opcoes = {}) 
     ctx.setLineDash([]);
   }
 
-  ctx.shadowColor = 'rgba(0,0,0,0.25)';
-  ctx.shadowBlur = 5;
-  ctx.shadowOffsetY = 2;
-  let tamanhoLetra;
-  let posN;
-  let posS;
-
-  if (ima.tipo === 'barra') {
-    const L = comprimentoDaBarra(ima) * escala;
-    const W = BARRA.largura * escala;
-    ctx.fillStyle = CORES.sul;
-    ctx.fillRect(-L / 2, -W / 2, L / 2, W);
-    ctx.shadowColor = 'transparent';
-    ctx.fillStyle = CORES.norte;
-    ctx.fillRect(0, -W / 2, L / 2, W);
-    if (opcoes.verDentro) desenharDominios(ctx, ima, escala);
-    if (opcoes.verDentro || L < 34) {
-      // letras do lado de fora, junto de cada ponta: não escondem as setas
-      // e cabem até nos pedaços pequenos
-      const pequeno = L < 34;
-      tamanhoLetra = pequeno ? 10 : 13;
-      const m = pequeno ? 0 : Math.min(L / 4, 9);
-      posN = { x: L / 2 - m, y: -W / 2 - tamanhoLetra * 0.8, fora: true };
-      posS = { x: -L / 2 + m, y: -W / 2 - tamanhoLetra * 0.8, fora: true };
-    } else {
-      tamanhoLetra = Math.min(W * 0.6, L * 0.4);
-      posN = { x: L / 4, y: 0 };
-      posS = { x: -L / 4, y: 0 };
-    }
-    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(-L / 2, -W / 2, L, W);
-  } else if (ima.tipo === 'disco') {
-    const r = DISCO.raio * escala;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, Math.PI / 2, (3 * Math.PI) / 2);
-    ctx.fillStyle = CORES.sul;
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.beginPath();
-    ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
-    ctx.fillStyle = CORES.norte;
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    tamanhoLetra = r * 0.7;
-    posN = { x: r * 0.45, y: 0 };
-    posS = { x: -r * 0.45, y: 0 };
-  } else {
-    const { pontaX, curvaX, braco, espessura } = FERRADURA;
-    const e = escala;
-    ctx.lineWidth = espessura * e;
-    ctx.lineCap = 'butt';
-    // metade Sul (braço de baixo, y > 0)
-    ctx.beginPath();
-    ctx.moveTo(pontaX * e, braco * e);
-    ctx.lineTo(curvaX * e, braco * e);
-    ctx.arc(curvaX * e, 0, braco * e, Math.PI / 2, Math.PI, false);
-    ctx.strokeStyle = CORES.sul;
-    ctx.stroke();
-    ctx.shadowColor = 'transparent';
-    // metade Norte (braço de cima, y < 0)
-    ctx.beginPath();
-    ctx.moveTo(pontaX * e, -braco * e);
-    ctx.lineTo(curvaX * e, -braco * e);
-    ctx.arc(curvaX * e, 0, braco * e, -Math.PI / 2, -Math.PI, true);
-    ctx.strokeStyle = CORES.norte;
-    ctx.stroke();
-    // faixas claras nas pontas (polos)
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    const faixa = 0.008 * e;
-    ctx.fillRect(pontaX * e - faixa, (-braco - espessura / 2) * e, faixa, espessura * e);
-    ctx.fillRect(pontaX * e - faixa, (braco - espessura / 2) * e, faixa, espessura * e);
-    tamanhoLetra = espessura * e * 0.65;
-    posN = { x: (pontaX - 0.016) * e, y: -braco * e };
-    posS = { x: (pontaX - 0.016) * e, y: braco * e };
+  if (!opcoes.semSombra) {
+    ctx.shadowColor = 'rgba(0,0,0,0.25)';
+    ctx.shadowBlur = 5;
+    ctx.shadowOffsetY = 2;
   }
+  let letras;
+  if (ima.tipo === 'barra') letras = corpoBarra(ctx, ima, escala, opcoes);
+  else if (ima.tipo === 'disco') letras = corpoDisco(ctx, ima, escala);
+  else letras = corpoFerradura(ctx, ima, escala);
+  ctx.shadowColor = 'transparent';
+  if (opcoes.verDentro) desenharDominios(ctx, ima, escala);
+  if (!opcoes.semLetras) desenharLetras(ctx, ima, letras, !!opcoes.verDentro);
+  ctx.restore();
+}
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `bold ${Math.max(posN.fora ? 10 : 11, Math.round(tamanhoLetra))}px system-ui, sans-serif`;
+/** Corpo da barra: metade Sul (atrás) e metade Norte (à frente). */
+function corpoBarra(ctx, ima, escala, opcoes) {
+  const L = comprimentoDaBarra(ima) * escala;
+  const W = larguraDaBarra(ima) * escala;
+  ctx.fillStyle = CORES.sul;
+  ctx.fillRect(-L / 2, -W / 2, L / 2, W);
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = CORES.norte;
+  ctx.fillRect(0, -W / 2, L / 2, W);
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(-L / 2, -W / 2, L, W);
+  if (opcoes.verDentro || L < 34 || W < 16) {
+    // letras do lado de fora, junto de cada ponta: não escondem as setas
+    // e cabem até nos pedaços pequenos
+    const pequeno = L < 34;
+    const tamanho = pequeno ? 10 : 13;
+    const m = pequeno ? 0 : Math.min(L / 4, 9);
+    return {
+      tamanho,
+      fora: true,
+      n: { x: L / 2 - m, y: -W / 2 - tamanho * 0.8 },
+      s: { x: -L / 2 + m, y: -W / 2 - tamanho * 0.8 },
+    };
+  }
+  return { tamanho: Math.min(W * 0.6, L * 0.4), n: { x: L / 4, y: 0 }, s: { x: -L / 4, y: 0 } };
+}
+
+/**
+ * Corpo do disco (magnetizado ao longo de um diâmetro: metade Sul à
+ * esquerda, metade Norte à direita) ou de uma metade dele. Na metade, a
+ * cor muda no meio do pedaço, ao longo do eixo: cada metade também tem
+ * um lado Sul e um lado Norte.
+ */
+function corpoDisco(ctx, ima, escala) {
+  const r = DISCO.raio * escala;
+  const o = ima.origem ?? { x: 0, y: 0 };
+  ctx.save();
+  ctx.translate(-o.x * escala, -o.y * escala); // referencial do disco inteiro
+  const d = ima.metade;
+  const forma = () => {
+    ctx.beginPath();
+    if (d === undefined) ctx.arc(0, 0, r, 0, Math.PI * 2);
+    else {
+      ctx.arc(0, 0, r, d - Math.PI / 2, d + Math.PI / 2);
+      ctx.closePath();
+    }
+  };
+  // onde a cor muda (x, no referencial do disco inteiro)
+  let meio = 0;
+  if (d !== undefined && Math.abs(Math.cos(d)) > 0.5) meio = (Math.cos(d) * r) / 2;
+  forma();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = CORES.sul;
+  ctx.fillRect(-r - 2, -r - 2, meio + r + 2, 2 * r + 4);
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = CORES.norte;
+  ctx.fillRect(meio, -r - 2, r - meio + 2, 2 * r + 4);
+  ctx.restore();
+  ctx.shadowColor = 'transparent';
+  forma();
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+  if (d === undefined) {
+    return { tamanho: r * 0.7, n: { x: r * 0.45, y: 0 }, s: { x: -r * 0.45, y: 0 } };
+  }
+  // letras no meio de cada parte (Sul e Norte), na altura do centro de massa
+  const yc = Math.sin(d) * Math.abs(Math.sin(d)) * r * 0.42;
+  let xs = -r * 0.45;
+  let xn = r * 0.45;
+  if (meio !== 0) {
+    const curva = (meio + Math.sign(meio) * r) / 2; // entre o meio e a borda
+    const reta = meio / 2; // entre o corte e o meio
+    xs = meio > 0 ? reta : curva;
+    xn = meio > 0 ? curva : reta;
+  }
+  return {
+    tamanho: r * 0.55,
+    n: { x: xn - o.x * escala, y: yc - o.y * escala },
+    s: { x: xs - o.x * escala, y: yc - o.y * escala },
+  };
+}
+
+/**
+ * Corpo da ferradura (ou de um pedaço): uma faixa ao longo da linha
+ * central. A metade do lado da ponta Norte é vermelha e a outra, azul;
+ * faixas claras marcam as faces dos polos.
+ */
+function corpoFerradura(ctx, ima, escala) {
+  const t = trechoDaFerradura(ima);
+  const o = ima.origem ?? { x: 0, y: 0 };
+  const e = escala;
+  const wc = (t.w0 + t.w1) / 2;
+  const um = (t.u0 + t.u1) / 2;
+  ctx.save();
+  ctx.translate(-o.x * e, -o.y * e); // referencial da ferradura inteira
+  ctx.lineWidth = (t.w1 - t.w0) * e;
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'round';
+  const tracar = (ua, ub) => {
+    ctx.beginPath();
+    for (const p of caminhoDaFerradura(ua, ub, wc)) ctx.lineTo(p.x * e, p.y * e);
+  };
+  tracar(um, t.u1);
+  ctx.strokeStyle = CORES.sul;
+  ctx.stroke();
+  ctx.shadowColor = 'transparent';
+  tracar(t.u0, um);
+  ctx.strokeStyle = CORES.norte;
+  ctx.stroke();
+  // faixas claras nas faces dos polos (nas pontas do pedaço)
+  const faixa = Math.min(0.008, (t.u1 - t.u0) / 5);
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  tracar(t.u0, t.u0 + faixa);
+  ctx.stroke();
+  tracar(t.u1 - faixa, t.u1);
+  ctx.stroke();
+  ctx.restore();
+  const recuo = Math.min(0.016, (t.u1 - t.u0) / 4);
+  const pn = pontoDaFerradura(t.u0 + recuo, wc);
+  const ps = pontoDaFerradura(t.u1 - recuo, wc);
+  return {
+    tamanho: (t.w1 - t.w0) * e * 0.65,
+    n: { x: (pn.x - o.x) * e, y: (pn.y - o.y) * e },
+    s: { x: (ps.x - o.x) * e, y: (ps.y - o.y) * e },
+  };
+}
+
+/** Letras N e S dos polos (sempre "em pé"). */
+function desenharLetras(ctx, ima, letras, verDentro) {
+  const fora = letras.fora || verDentro;
+  ctx.font = `bold ${Math.max(fora ? 10 : 11, Math.round(letras.tamanho))}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  if (posN.fora) {
-    // fora do ímã: letra na cor do polo, com contorno branco
+  if (fora) {
+    // com contorno branco: aparecem fora do ímã e por cima das setas
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#ffffff';
-    for (const [t, pos, cor] of [['N', posN, CORES.norte], ['S', posS, CORES.sul]]) {
+    for (const [t, pos, cor] of [['N', letras.n, CORES.norte], ['S', letras.s, CORES.sul]]) {
       ctx.save();
       ctx.translate(pos.x, pos.y);
       ctx.rotate(-ima.angulo);
@@ -254,49 +331,110 @@ export function desenharIma(ctx, ima, centro, escala, selecionado, opcoes = {}) 
       ctx.fillText(t, 0, 1);
       ctx.restore();
     }
-  } else {
-    letra(ctx, 'N', posN.x, posN.y, ima.angulo);
-    letra(ctx, 'S', posS.x, posS.y, ima.angulo);
+    return;
   }
-  ctx.restore();
+  ctx.fillStyle = '#ffffff';
+  letra(ctx, 'N', letras.n.x, letras.n.y, ima.angulo);
+  letra(ctx, 'S', letras.s.x, letras.s.y, ima.angulo);
 }
 
 /**
- * Domínios magnéticos dentro da barra: uma grade de setinhas, todas do
- * Sul para o Norte. O espaçamento é de 0,5 cm, ou 1 cm se a tela for
- * pequena (setas de pelo menos ~12 px).
+ * Domínios magnéticos dentro do ímã: setinhas do Sul para o Norte. O
+ * espaçamento é de 0,5 cm, ou 1 cm se a tela for pequena (setas de pelo
+ * menos ~12 px).
  */
 function desenharDominios(ctx, ima, escala) {
   const espacamento = 0.005 * escala >= 12 ? 0.005 : 0.01;
   const passo = espacamento * escala;
   const meia = passo * 0.34;
   const ponta = Math.max(3, passo * 0.2);
+  const dominios = dominiosDoIma(ima, espacamento);
   ctx.save();
-  // cada domínio (região), bem de leve
-  ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  for (const d of dominiosDaBarra(ima, espacamento)) {
-    const x = d.x * escala;
-    const y = d.y * escala;
-    ctx.fillRect(x - passo / 2 + 1, y - passo / 2 + 1, passo - 2, passo - 2);
-  }
   ctx.strokeStyle = '#ffffff';
-  ctx.fillStyle = '#ffffff';
   ctx.lineWidth = Math.max(1.5, passo * 0.1);
   ctx.lineCap = 'round';
-  for (const d of dominiosDaBarra(ima, espacamento)) {
-    const x = d.x * escala;
-    const y = d.y * escala;
+  for (const d of dominios) {
+    ctx.save();
+    ctx.translate(d.x * escala, d.y * escala);
+    ctx.rotate(d.angulo);
+    // cada domínio (região), bem de leve
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(-passo / 2 + 1, -passo / 2 + 1, passo - 2, passo - 2);
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.moveTo(x - meia, y);
-    ctx.lineTo(x + meia - ponta * 0.6, y);
+    ctx.moveTo(-meia, 0);
+    ctx.lineTo(meia - ponta * 0.6, 0);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(x + meia, y);
-    ctx.lineTo(x + meia - ponta, y - ponta * 0.7);
-    ctx.lineTo(x + meia - ponta, y + ponta * 0.7);
+    ctx.moveTo(meia, 0);
+    ctx.lineTo(meia - ponta, -ponta * 0.7);
+    ctx.lineTo(meia - ponta, ponta * 0.7);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
   }
+  ctx.restore();
+}
+
+/**
+ * Linha tracejada de um corte sobre o ímã (antes de cortar), para mostrar
+ * onde ele será feito.
+ */
+export function desenharLinhaDoCorte(ctx, ima, centro, escala, corte) {
+  const pts = linhaDoCorte(ima, corte);
+  ctx.save();
+  ctx.translate(centro.x, centro.y);
+  ctx.rotate(ima.angulo);
+  ctx.beginPath();
+  for (const p of pts) ctx.lineTo(p.x * escala, p.y * escala);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([]);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.setLineDash([6, 4]);
+  ctx.strokeStyle = '#111111';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Ícone de um corte (para o botão): o ímã, sem girar, com a linha
+ * tracejada do corte, do tamanho que o CSS dá ao `canvas`.
+ */
+export function desenharIconeDoCorte(canvas, ima, corte) {
+  const dpr = globalThis.devicePixelRatio || 1;
+  const largura = canvas.clientWidth || 44;
+  const altura = canvas.clientHeight || 26;
+  canvas.width = Math.round(largura * dpr);
+  canvas.height = Math.round(altura * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, largura, altura);
+  const forma = { ...ima, angulo: 0 };
+  const pts = [...contornoLocal(forma, 0), ...linhaDoCorte(forma, corte)];
+  const x0 = Math.min(...pts.map((p) => p.x));
+  const x1 = Math.max(...pts.map((p) => p.x));
+  const y0 = Math.min(...pts.map((p) => p.y));
+  const y1 = Math.max(...pts.map((p) => p.y));
+  const escala = Math.min((largura - 4) / (x1 - x0), (altura - 4) / (y1 - y0));
+  const centro = { x: largura / 2 - ((x0 + x1) / 2) * escala, y: altura / 2 - ((y0 + y1) / 2) * escala };
+  desenharIma(ctx, forma, centro, escala, false, { semLetras: true, semSombra: true });
+  const linha = linhaDoCorte(forma, corte);
+  ctx.save();
+  ctx.translate(centro.x, centro.y);
+  ctx.beginPath();
+  for (const p of linha) ctx.lineTo(p.x * escala, p.y * escala);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.setLineDash([3, 2]);
+  ctx.strokeStyle = '#111111';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
   ctx.restore();
 }
 

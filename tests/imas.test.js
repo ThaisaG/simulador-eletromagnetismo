@@ -17,7 +17,9 @@ import {
   paraLocal,
   polosDoIma,
   paraMundo,
+  raioEnvolvente,
 } from '../src/modulos/campo-magnetico/imas.js';
+import { quebrar } from '../src/modulos/campo-magnetico/quebrar.js';
 
 function quaseIgual(calculado, esperado, tolRel = 1e-9, tolAbs = 1e-18) {
   expect(Math.abs(calculado - esperado)).toBeLessThanOrEqual(
@@ -162,6 +164,41 @@ describe('Geometria', () => {
         // seguindo a normal, afasta-se do ímã
         expect(contemPonto(ima, a.x + d * a.nx, a.y + d * a.ny, 1.5 * d)).toBe(false);
         quaseIgual(Math.hypot(a.nx, a.ny), 1);
+      }
+    });
+  }
+});
+
+describe('Contorno dos pedaços de ímã quebrado', () => {
+  let id = 9000;
+  const novoId = () => id++;
+  const casos = [
+    ['barra', 'atravessando'],
+    ['barra', 'ao-longo'],
+    ['disco', 'atravessando'],
+    ['disco', 'ao-longo'],
+    ['ferradura', 'atravessando'],
+    ['ferradura', 'ao-longo'],
+    ['ferradura', 'perna-norte'],
+  ];
+  for (const [tipo, corte] of casos) {
+    it(`${tipo}, ${corte}: o contorno fica fora do pedaço e a normal aponta para fora`, () => {
+      for (const p of quebrar(criarIma(tipo, 0.02, 0.01, 0.7, 1), corte, novoId).pedacos) {
+        const d = 0.003;
+        const c = Math.cos(p.angulo);
+        const s = Math.sin(p.angulo);
+        const mundo = (a) => ({ x: p.x + a.x * c - a.y * s, y: p.y + a.x * s + a.y * c });
+        for (const a of amostrarContorno(p, d, 120)) {
+          const m = mundo(a);
+          expect(contemPonto(p, m.x, m.y)).toBe(false);
+          expect(contemPonto(p, m.x, m.y, 1.5 * d)).toBe(true);
+          const f = mundo({ x: a.x + d * a.nx, y: a.y + d * a.ny });
+          expect(contemPonto(p, f.x, f.y, 1.5 * d)).toBe(false);
+        }
+        // o círculo envolvente contém o pedaço todo
+        for (const a of amostrarContorno(p, 0, 60)) {
+          expect(Math.hypot(a.x, a.y)).toBeLessThanOrEqual(raioEnvolvente(p) + 1e-9);
+        }
       }
     });
   }
