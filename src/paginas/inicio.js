@@ -1,4 +1,5 @@
 /** Página inicial: lista dos módulos do simulador. */
+import { pausarForaDaTela, svgDoTopo } from './fundo-topo.js';
 
 const MODULOS = [
   {
@@ -36,16 +37,19 @@ export function montarInicio(raiz) {
   }).join('');
 
   raiz.innerHTML = `
+    <header class="cabecalho">
+      ${svgDoTopo()}
+      <div class="cabecalho-texto">
+        <h1>Laboratório de Eletromagnetismo</h1>
+        <p>Experimentos virtuais para o Ensino Médio.</p>
+      </div>
+    </header>
     <main class="inicio">
-      <header class="cabecalho">
-        <h1>Simulador de Eletromagnetismo</h1>
-        <p>Experimentos virtuais para o Ensino Médio. Funciona no celular e sem internet.</p>
-      </header>
       <ul class="lista-modulos">${cartoes}</ul>
       <footer class="rodape">
         Projeto de pós-doutorado FAPERN / PROFIS-UFERSA · Mossoró/RN
       </footer>
     </main>
   `;
-  return () => {};
+  return pausarForaDaTela(raiz.querySelector('.cabecalho'));
 }

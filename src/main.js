@@ -6,18 +6,18 @@ import { montarMateriais } from './modulos/materiais/cena.js';
 
 /** Rotas simples baseadas em "#", que funcionam no GitHub Pages e offline. */
 const ROTAS = {
-  '#/': { montar: montarInicio, titulo: 'Simulador de Eletromagnetismo' },
+  '#/': { montar: montarInicio, titulo: 'Laboratório de Eletromagnetismo' },
   '#/campo-magnetico': {
     montar: montarCampoMagnetico,
-    titulo: 'Campo Magnético · Simulador de Eletromagnetismo',
+    titulo: 'Campo Magnético · Laboratório de Eletromagnetismo',
   },
   '#/campo-magnetico/ressonancia': {
     montar: montarRessonancia,
-    titulo: 'Ressonância Magnética · Simulador de Eletromagnetismo',
+    titulo: 'Ressonância Magnética · Laboratório de Eletromagnetismo',
   },
   '#/campo-magnetico/materiais': {
     montar: montarMateriais,
-    titulo: 'Materiais no campo magnético · Simulador de Eletromagnetismo',
+    titulo: 'Materiais no campo magnético · Laboratório de Eletromagnetismo',
   },
 };
 
