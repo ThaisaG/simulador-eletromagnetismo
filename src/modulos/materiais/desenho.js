@@ -23,9 +23,12 @@ export const paraTela = (v, x, y) => ({ x: v.ox + (x - v.x0) * v.escala, y: v.oy
 
 /** Nome curto da amostra, para a etiqueta. */
 export function nomeDaAmostra(a) {
-  if (a.material === 'ferro') {
-    const base = a.tipoFerro === 'aco' ? 'Aço' : 'Ferro doce';
-    return a.temperaturaFerro > 20 ? `${base} (${Math.round(a.temperaturaFerro)} °C)` : base;
+  const mat = MATERIAIS[a.material];
+  if (mat.classe === 'ferro') {
+    let base = mat.nome;
+    if (a.material === 'ferro') base = a.tipoFerro === 'aco' ? 'Aço' : 'Ferro doce';
+    if (a.material === 'neodimio' && !a.imantado) base = 'Neodímio desmagnetizado';
+    return a.temperaturaFerro !== mat.temperatura.padrao ? `${base} (${Math.round(a.temperaturaFerro)} °C)` : base;
   }
   if (a.material === 'supercondutor') return `Supercondutor (${Math.round(a.temperaturaSuper)} K)`;
   return MATERIAIS[a.material].nome;
@@ -136,7 +139,7 @@ export function desenharTrilho(ctx, v, x0, x1) {
 
 /** Cor da amostra (o ferro fica em brasa quando muito quente). */
 function corDaAmostra(a) {
-  if (a.material === 'ferro') {
+  if (MATERIAIS[a.material].classe === 'ferro') {
     const t = a.temperaturaFerro;
     if (t > 500) {
       const f = Math.min(1, (t - 500) / 450);
@@ -145,7 +148,8 @@ function corDaAmostra(a) {
       const bb = Math.round(123 - f * 100);
       return `rgb(${r},${gg},${bb})`;
     }
-    return a.tipoFerro === 'aco' ? '#4c5862' : MATERIAIS.ferro.cor;
+    if (a.material === 'ferro' && a.tipoFerro === 'aco') return '#4c5862';
+    return MATERIAIS[a.material].cor;
   }
   return MATERIAIS[a.material].cor;
 }

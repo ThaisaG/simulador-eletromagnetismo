@@ -47,16 +47,46 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
     ordem original, formando um só ímã (o pedaço selecionado fica parado).
 - **Materiais no campo magnético**: em **Adicionar → Materiais** (ou em
   **Aplicações → 🧪 Materiais no campo magnético**) abre uma cena com um
-  **eletroímã** de corrente ajustável (0 a 10 A) e pequenas esferas penduradas
-  como pêndulos: ferro, alumínio, cobre, água, bismuto, grafite pirolítico e um
-  supercondutor. Cada amostra vira um pequeno ímã induzido (m ∝ χ·V·B/μ0, com
-  saturação no ferro) e mostra a **seta da força**; arraste o ponto de
+  **eletroímã** de corrente ajustável (0 a 10 A, começa em 2 A) e pequenas
+  esferas penduradas como pêndulos. As amostras podem ser de:
+  - ferromagnéticos: ferro, níquel, cobalto, gadolínio, magnetita e um ímã de
+    neodímio;
+  - alumínio, cobre, água, bismuto e grafite pirolítico;
+  - um supercondutor.
+
+  Cada amostra vira um pequeno ímã induzido (m ∝ χ·V·B/μ0, com saturação nos
+  ferromagnéticos) e mostra a **seta da força**; arraste o ponto de
   apoio para aproximar ou afastar. As linhas de campo se concentram dentro do
   ferro, quase não mudam no alumínio e no cobre e são expulsas do supercondutor.
   - **Ferro**: "ferro doce" (perde a magnetização) ou "aço" (fica magnetizado,
-    com botão de desmagnetizar) e controle de temperatura: acima de 770 °C
-    (temperatura de Curie) vira paramagnético.
-  - **Paramagnéticos e diamagnéticos**: o efeito é ampliado 1000× com o aviso
+    com botão de desmagnetizar).
+  - **Temperatura e pêndulo de Curie**: cada ferromagnético tem um controle de
+    temperatura, com a sua temperatura de Curie Tc:
+    - ferro: 770 °C;
+    - níquel: 358 °C;
+    - cobalto: 1115 °C;
+    - gadolínio: 20 °C (ele começa resfriado, a 0 °C);
+    - magnetita: 585 °C;
+    - ímã de neodímio: cerca de 310 °C.
+
+    Acima de Tc, o material vira paramagnético, com a susceptibilidade da lei de
+    Curie–Weiss, χ = C/(T − Tc). Por exemplo, o ferro a 1000 °C tem χ ≈ 0,01. A
+    atração cai centenas a milhares de vezes, sem ampliação, e a amostra se solta
+    e volta a pender do fio. Ao esfriar, ela é atraída e encosta de novo.
+
+    O painel mostra a força no mesmo lugar abaixo de Tc e agora, com a mensagem
+    "Acima da temperatura de Curie, o ferro deixou de ser ferromagnético: a
+    atração ficou … vezes mais fraca". A palavra (milhares, centenas ou
+    dezenas) segue a razão calculada.
+
+    O ímã de neodímio aquecido acima de Tc perde a magnetização para sempre:
+    resfriado longe de outros ímãs, não volta a ser ímã, mas ainda é atraído
+    pelo eletroímã.
+  - **Contato com o ímã**: a cada passo, a força magnética ao longo do arco do
+    pêndulo é comparada com o peso, que puxa de volta. A amostra só continua
+    encostada enquanto a atração vence; se ela enfraquece, a amostra se solta.
+  - **Paramagnéticos e diamagnéticos** à temperatura ambiente (alumínio, cobre,
+    água, bismuto e grafite): o efeito é ampliado 1000× com o aviso
     "Efeito ampliado para ficar visível: na realidade, é milhares de vezes mais
     fraco que no ferro."; a opção **Ver o efeito em tamanho real** tira a
     ampliação.
@@ -446,7 +476,17 @@ outras coisas:
   fraco e satura em Ms (nunca passa dela); acima de 770 °C vira paramagnético; o
   aço fica magnetizado e o ferro doce não; dentro do supercondutor B = 0 e dentro
   do ferro o campo é cerca de 3× o de fora; o supercondutor levita só abaixo de
-  Tc e só o grafite flutua sobre a grade de neodímio.
+  Tc e só o grafite flutua sobre a grade de neodímio;
+- o **pêndulo de Curie** (`materiais.test.js`):
+  - ferro a 25 °C encosta no ímã; ferro a 1000 °C se solta e volta a pender;
+    ferro resfriado de 1000 °C para 25 °C volta a encostar;
+  - o mesmo ciclo vale para níquel, cobalto, gadolínio, magnetita e o ímã de
+    neodímio;
+  - acima de Tc não há ampliação, χ segue a lei de Curie–Weiss e a atração cai
+    pelo menos 100 vezes;
+  - o contato solta quando a atração enfraquece;
+  - o ímã de neodímio aquecido acima de Tc e resfriado longe de outros ímãs não
+    volta a ser ímã.
 
 ## Tecnologia
 

@@ -14,7 +14,17 @@
  * para o ferro (χ ≈ 1000), χef ≈ 3; para o supercondutor (χ = −1),
  * χef = −1,5, e o campo dentro dele fica exatamente nulo.
  *
- * O ferro tem saturação: |M| não passa de Ms (≈ 1,7 × 10⁶ A/m).
+ * Os ferromagnéticos (ferro, níquel, cobalto, gadolínio, magnetita e o ímã
+ * de neodímio) têm saturação: |M| não passa de Ms(T), que diminui com a
+ * temperatura e some na temperatura de Curie Tc. Acima de Tc eles viram
+ * paramagnéticos, com a susceptibilidade da lei de Curie–Weiss,
+ *
+ *   χ = C / (T − Tc),
+ *
+ * em que C (em K) é a constante de Curie do material: χ fica pequena longe
+ * de Tc, e a atração cai centenas a milhares de vezes. O fator de ampliação
+ * da cena NÃO vale para eles, nem acima de Tc: vale só para os materiais
+ * que são paramagnéticos ou diamagnéticos à temperatura ambiente.
  *
  * A força sobre a amostra é F = (m·∇)B. Para m = χef·V·B/μ0, isso é
  * F = (χef·V / 2μ0) ∇(B²): com χ > 0 a amostra vai para onde o campo é
@@ -40,10 +50,9 @@ export const MAX_AMOSTRAS = 4;
 export const CURIE_FERRO = 770;
 /** Magnetização de saturação do ferro à temperatura ambiente (A/m). */
 export const MS_FERRO = 1.7e6;
-/** Susceptibilidade do ferro acima da temperatura de Curie (paramagnético; aproximada). */
-export const CHI_FERRO_QUENTE = 1e-3;
-/** Fração da magnetização que fica depois de afastar do ímã. */
+/** Fração da magnetização que fica no ferro depois de afastar do ímã. */
 export const REMANENCIA = { doce: 0.02, aco: 0.6 };
+const KELVIN = 273.15;
 
 /**
  * Para os materiais paramagnéticos e diamagnéticos, a força é multiplicada
@@ -52,9 +61,102 @@ export const REMANENCIA = { doce: 0.02, aco: 0.6 };
  */
 export const FATOR_AMPLIACAO = 1000;
 
-/** Materiais e valores aproximados de susceptibilidade e densidade. */
+/**
+ * Materiais e valores aproximados de susceptibilidade e densidade.
+ *
+ * Ferromagnéticos (classe 'ferro'): `tc` = temperatura de Curie (°C);
+ * `ms0` = magnetização de saturação no zero absoluto (A/m); `curie` =
+ * constante C (K) da lei de Curie–Weiss acima de Tc, estimada pelo momento
+ * magnético efetivo dos átomos (C = μ0·n·μef² / 3kB); `remanencia` = fração
+ * da magnetização que fica ao afastar do ímã; `temperatura` = faixa do
+ * controle (°C). A magnetita é ferrimagnética; a lei de Curie–Weiss vale
+ * para ela só de forma aproximada.
+ */
 export const MATERIAIS = {
-  ferro: { nome: 'Ferro', classe: 'ferro', chi: 1000, densidade: 7870, cor: '#69737b' },
+  ferro: {
+    nome: 'Ferro',
+    nomeNaFrase: 'o ferro',
+    classe: 'ferro',
+    chi: 1000,
+    densidade: 7870,
+    cor: '#69737b',
+    tc: CURIE_FERRO,
+    ms0: MS_FERRO / Math.cbrt(1 - (20 + KELVIN) / (CURIE_FERRO + KELVIN)),
+    curie: 2.2,
+    temperatura: { min: -80, max: 1300, padrao: 20 },
+  },
+  niquel: {
+    nome: 'Níquel',
+    nomeNaFrase: 'o níquel',
+    classe: 'ferro',
+    chi: 600,
+    densidade: 8908,
+    cor: '#a7a08c',
+    tc: 358,
+    ms0: 5.1e5,
+    curie: 0.61,
+    remanencia: 0.05,
+    temperatura: { min: -80, max: 800, padrao: 20 },
+  },
+  cobalto: {
+    nome: 'Cobalto',
+    nomeNaFrase: 'o cobalto',
+    classe: 'ferro',
+    chi: 250,
+    densidade: 8900,
+    cor: '#5f6f8a',
+    tc: 1115,
+    ms0: 1.45e6,
+    curie: 2.35,
+    remanencia: 0.1,
+    temperatura: { min: -80, max: 1400, padrao: 20 },
+  },
+  gadolinio: {
+    nome: 'Gadolínio',
+    nomeNaFrase: 'o gadolínio',
+    classe: 'ferro',
+    chi: 200,
+    densidade: 7900,
+    cor: '#b9b4a6',
+    tc: 20,
+    ms0: 2.06e6,
+    curie: 5.0,
+    remanencia: 0.02,
+    // só é ferromagnético abaixo de uns 20 °C: começa resfriado (0 °C)
+    temperatura: { min: -80, max: 400, padrao: 0 },
+  },
+  magnetita: {
+    nome: 'Magnetita',
+    nomeNaFrase: 'a magnetita',
+    classe: 'ferro',
+    chi: 50,
+    densidade: 5170,
+    cor: '#2b2b2e',
+    tc: 585,
+    ms0: 5.1e5,
+    curie: 3.3,
+    remanencia: 0.1,
+    temperatura: { min: -80, max: 1200, padrao: 20 },
+  },
+  neodimio: {
+    nome: 'Ímã de neodímio',
+    nomeNaFrase: 'o ímã de neodímio',
+    classe: 'ferro',
+    // um ímã permanente: magnetização própria (Br ≈ 1,2 T) e pouca resposta ao campo
+    chi: 0.05,
+    // desmagnetizado pelo calor, os domínios ficam desalinhados: não é mais um
+    // ímã, mas continua ferromagnético e é atraído por ímãs
+    chiDesmagnetizado: 10,
+    densidade: 7500,
+    cor: '#9aa3ab',
+    tc: 310,
+    ms0: 1.61e6,
+    curie: 1.8,
+    // magnetizá-lo de novo exige uns 3 T: o eletroímã (no máximo ~1 T) não consegue
+    remanencia: 0,
+    br: 1.2,
+    temperatura: { min: -80, max: 600, padrao: 20 },
+  },
   aluminio: { nome: 'Alumínio', classe: 'para', chi: 2e-5, densidade: 2700, cor: '#c9ced4' },
   cobre: { nome: 'Cobre', classe: 'dia', chi: -1e-5, densidade: 8960, cor: '#c8743d' },
   agua: { nome: 'Água', classe: 'dia', chi: -9e-6, densidade: 1000, cor: '#6fb7ee' },
@@ -62,10 +164,26 @@ export const MATERIAIS = {
   grafite: { nome: 'Grafite pirolítico', classe: 'dia', chi: -4e-4, densidade: 2200, cor: '#3d3f42' },
   supercondutor: { nome: 'Supercondutor', classe: 'super', chi: -1, densidade: 6300, cor: '#2c3440', tc: 92 },
 };
-export const ORDEM_MATERIAIS = ['ferro', 'aluminio', 'cobre', 'agua', 'bismuto', 'grafite', 'supercondutor'];
+export const ORDEM_MATERIAIS = [
+  'ferro',
+  'niquel',
+  'cobalto',
+  'gadolinio',
+  'magnetita',
+  'neodimio',
+  'aluminio',
+  'cobre',
+  'agua',
+  'bismuto',
+  'grafite',
+  'supercondutor',
+];
 
-/** Faixas dos controles de temperatura. */
-export const TEMPERATURA_FERRO = { min: 20, max: 1000, passo: 10, padrao: 20 }; // °C
+/** O material é ferromagnético à temperatura ambiente (ou abaixo de Tc)? */
+export const ehFerromagnetico = (material) => MATERIAIS[material].classe === 'ferro';
+
+/** Faixas dos controles de temperatura. Os ferromagnéticos têm a sua (MATERIAIS). */
+export const TEMPERATURA_FERRO = { ...MATERIAIS.ferro.temperatura, passo: 10 }; // °C
 export const TEMPERATURA_SUPER = { min: 50, max: 150, passo: 1, padrao: 77 }; // K (77 K: nitrogênio líquido)
 
 /** Susceptibilidade efetiva de uma esfera. */
@@ -73,16 +191,27 @@ export function chiEfetivo(chi) {
   return (3 * chi) / (3 + chi);
 }
 
-/** Magnetização de saturação do ferro (A/m) a `t` °C: some na temperatura de Curie. */
-export function saturacaoFerro(t) {
-  const tc = CURIE_FERRO + 273.15;
-  const f = (tk) => Math.cbrt(Math.max(0, 1 - tk / tc));
-  return (MS_FERRO * f(t + 273.15)) / f(20 + 273.15);
+/** Magnetização de saturação (A/m) de um ferromagnético a `t` °C: some em Tc. */
+export function saturacao(material, t) {
+  const { tc, ms0 } = MATERIAIS[material];
+  return ms0 * Math.cbrt(Math.max(0, 1 - (t + KELVIN) / (tc + KELVIN)));
+}
+
+/** Magnetização de saturação do ferro (A/m) a `t` °C. */
+export const saturacaoFerro = (t) => saturacao('ferro', t);
+
+/** Susceptibilidade acima de Tc (lei de Curie–Weiss), limitada à do material abaixo de Tc. */
+export function chiCurieWeiss(material, t) {
+  const { tc, curie, chi, chiDesmagnetizado } = MATERIAIS[material];
+  const dt = t - tc;
+  const teto = Math.max(chi, chiDesmagnetizado ?? 0);
+  return dt > 0 ? Math.min(teto, curie / dt) : teto;
 }
 
 /** Uma amostra nova, pendurada com o ponto de apoio em x = `px`. */
 let proximoId = 1;
 export function criarAmostra(material, px = 0.05) {
+  const mat = MATERIAIS[material];
   return {
     id: proximoId++,
     material,
@@ -90,7 +219,12 @@ export function criarAmostra(material, px = 0.05) {
     theta: 0, // ângulo do fio com a vertical (rad; > 0: amostra para a direita)
     omega: 0,
     tipoFerro: 'doce',
-    temperaturaFerro: TEMPERATURA_FERRO.padrao,
+    // temperatura dos ferromagnéticos (°C)
+    temperaturaFerro: mat.temperatura?.padrao ?? TEMPERATURA_FERRO.padrao,
+    // ímã de neodímio: ainda é um ímã? (perde para sempre ao passar de Tc)
+    imantado: !!mat.br,
+    eraImaAbaixoDeTc: false,
+    direcaoIma: { x: 1, y: 0 },
     temperaturaSuper: TEMPERATURA_SUPER.padrao,
     rem: { x: 0, y: 0 }, // magnetização que ficou (aço), A/m
     verDentro: false,
@@ -105,10 +239,11 @@ export function criarAmostra(material, px = 0.05) {
 export function comportamento(a) {
   const mat = MATERIAIS[a.material];
   if (mat.classe === 'ferro') {
-    if (a.temperaturaFerro < CURIE_FERRO) {
-      return { classe: 'ferro', chi: mat.chi, ms: saturacaoFerro(a.temperaturaFerro) };
+    if (a.temperaturaFerro < mat.tc) {
+      const chi = mat.br && !a.imantado ? mat.chiDesmagnetizado : mat.chi;
+      return { classe: 'ferro', chi, ms: saturacao(a.material, a.temperaturaFerro) };
     }
-    return { classe: 'para', chi: CHI_FERRO_QUENTE, ms: Infinity };
+    return { classe: 'para', chi: chiCurieWeiss(a.material, a.temperaturaFerro), ms: Infinity };
   }
   if (mat.classe === 'super') {
     return a.temperaturaSuper < mat.tc ? { classe: 'super', chi: -1, ms: Infinity } : { classe: 'normal', chi: 0, ms: Infinity };
@@ -129,12 +264,33 @@ export function magnetizacaoInduzida(a, b) {
   return limitar({ x: k * b.bx, y: k * b.by }, ms);
 }
 
+/**
+ * Magnetização própria do ímã de neodímio (A/m), enquanto ele é um ímã.
+ * Pendurado, ele gira e se alinha ao campo: a magnetização aponta como o
+ * campo no centro (ou na última direção, sem campo).
+ */
+function magnetizacaoPropria(a, b) {
+  const mat = MATERIAIS[a.material];
+  if (!mat.br || !a.imantado || a.temperaturaFerro >= mat.tc) return { x: 0, y: 0 };
+  const m = (mat.br / MU0) * (saturacao(a.material, a.temperaturaFerro) / saturacao(a.material, 20));
+  const n = Math.hypot(b.bx, b.by);
+  const d = n > 1e-9 ? { x: b.bx / n, y: b.by / n } : a.direcaoIma;
+  return { x: m * d.x, y: m * d.y };
+}
+
 /** Magnetização total (A/m) da amostra no campo `b` (T): induzida + a que ficou. */
 export function magnetizacao(a, b) {
   const { classe, ms } = comportamento(a);
   const ind = magnetizacaoInduzida(a, b);
   if (classe !== 'ferro') return ind;
-  return limitar({ x: ind.x + a.rem.x, y: ind.y + a.rem.y }, ms);
+  const p = magnetizacaoPropria(a, b);
+  return limitar({ x: ind.x + a.rem.x + p.x, y: ind.y + a.rem.y + p.y }, ms);
+}
+
+/** Fração da magnetização que fica ao afastar do ímã. */
+function fracaoRemanente(a) {
+  if (a.material === 'ferro') return REMANENCIA[a.tipoFerro] ?? 0;
+  return MATERIAIS[a.material].remanencia ?? 0;
 }
 
 /**
@@ -145,11 +301,21 @@ export function magnetizacao(a, b) {
 export function atualizarRemanencia(a, b) {
   const { classe } = comportamento(a);
   if (classe !== 'ferro') {
+    // acima de Tc os domínios se desfazem: some a magnetização que tinha
+    // ficado e, no ímã de neodímio, a própria magnetização de ímã
     a.rem = { x: 0, y: 0 };
+    if (ehFerromagnetico(a.material)) {
+      // lembra se era um ímã antes de passar de Tc (para comparar a força)
+      if (a.imantado) a.eraImaAbaixoDeTc = true;
+      a.imantado = false;
+    }
     return;
   }
+  a.eraImaAbaixoDeTc = false;
+  const n = Math.hypot(b.bx, b.by);
+  if (n > 1e-9) a.direcaoIma = { x: b.bx / n, y: b.by / n };
   const ind = magnetizacaoInduzida(a, b);
-  const f = REMANENCIA[a.tipoFerro] ?? 0;
+  const f = fracaoRemanente(a);
   if (Math.hypot(ind.x, ind.y) * f > Math.hypot(a.rem.x, a.rem.y)) a.rem = { x: ind.x * f, y: ind.y * f };
 }
 
@@ -172,10 +338,63 @@ export function forcaNoDipolo(m, campo, x, y, h = 2e-4) {
   return { x: m.x * dBdx.x + m.y * dBdy.x, y: m.x * dBdx.y + m.y * dBdy.y };
 }
 
-/** O efeito desta amostra é ampliado (paramagnética ou diamagnética)? */
+/**
+ * O efeito desta amostra é ampliado? Só para os materiais que são
+ * paramagnéticos ou diamagnéticos à temperatura ambiente (alumínio, cobre,
+ * água, bismuto, grafite). Um ferromagnético acima de Tc NÃO é ampliado: a
+ * queda da força ao passar de Tc tem de aparecer em tamanho real.
+ */
 export function ehAmpliado(a) {
-  const { classe } = comportamento(a);
+  const { classe } = MATERIAIS[a.material];
   return classe === 'para' || classe === 'dia';
+}
+
+/** Troca o material de uma amostra, voltando à temperatura e ao estado iniciais dele. */
+export function trocarMaterial(a, material) {
+  const nova = criarAmostra(material, a.px);
+  Object.assign(a, {
+    material,
+    theta: 0,
+    omega: 0,
+    contato: false,
+    rem: { x: 0, y: 0 },
+    temperaturaFerro: nova.temperaturaFerro,
+    imantado: nova.imantado,
+    eraImaAbaixoDeTc: false,
+  });
+}
+
+/**
+ * Mensagem para quando a amostra ferromagnética passou da temperatura de
+ * Curie: compara a força de agora com a que ela teria abaixo de Tc, no
+ * mesmo lugar. `razao` = força abaixo de Tc / força agora. As palavras
+ * seguem a razão de verdade (milhares, centenas, dezenas de vezes).
+ */
+export function mensagemCurie(material, razao) {
+  const quanto =
+    razao >= 1000 ? 'milhares de vezes mais fraca' : razao >= 100 ? 'centenas de vezes mais fraca' : razao >= 10 ? 'dezenas de vezes mais fraca' : 'mais fraca';
+  return `Acima da temperatura de Curie, ${MATERIAIS[material].nomeNaFrase} deixou de ser ferromagnético: a atração ficou ${quanto}.`;
+}
+
+/** Temperatura (°C) "abaixo de Tc" usada para comparar a força. */
+export function temperaturaDeReferencia(material) {
+  const { tc, temperatura } = MATERIAIS[material];
+  return Math.min(temperatura.padrao, tc - 20);
+}
+
+/**
+ * Força magnética (N) que a amostra sentiria no mesmo lugar se estivesse
+ * abaixo da temperatura de Curie (na temperatura de referência), para
+ * comparar com a força de agora. null se não for ferromagnética.
+ */
+export function forcaAbaixoDeTc(a, campo, x, y) {
+  if (!ehFerromagnetico(a.material)) return null;
+  const fria = {
+    ...a,
+    temperaturaFerro: temperaturaDeReferencia(a.material),
+    imantado: a.imantado || !!a.eraImaAbaixoDeTc,
+  };
+  return forcaMagnetica(fria, campo, x, y);
 }
 
 /**
@@ -214,7 +433,7 @@ export const ELETROIMA = {
   altura: 0.03,
   /** Campo a 5 mm da face Norte, por ampère (T/A): 1,2 T com 10 A. */
   campoPorAmpere: 0.12,
-  corrente: { min: 0, max: 10, passo: 0.5, padrao: 4 },
+  corrente: { min: 0, max: 10, passo: 0.5, padrao: 2 },
   /** Bobina enrolada no núcleo (para o desenho e para as colisões). */
   bobina: { x0: -0.06, x1: -0.012, altura: 0.046 },
 };
@@ -365,31 +584,63 @@ const AMORTECIMENTO = 1.2; // 1/s
 const OMEGA_MAX = 40; // rad/s
 
 /**
+ * Componentes, ao longo do arco do pêndulo (positivo: θ aumentando), da
+ * força magnética e do peso (a tração do fio é perpendicular ao arco e
+ * não entra). `F` = força magnética (N).
+ */
+export function forcasNoArco(a, F) {
+  const tx = Math.cos(a.theta);
+  const ty = -Math.sin(a.theta);
+  return {
+    magnetica: F.x * tx + F.y * ty,
+    peso: -massaAmostra(a) * G * Math.sin(a.theta),
+  };
+}
+
+/** A esfera, com o fio no ângulo `th`, encosta no eletroímã? */
+function tocaNoAngulo(a, th) {
+  const p = { x: a.px + COMPRIMENTO_FIO * Math.sin(th), y: -COMPRIMENTO_FIO * (1 - Math.cos(th)) };
+  return esferaTocaEletroima(p.x, p.y, RAIO_AMOSTRA);
+}
+
+/**
  * Avança o pêndulo de `dt` segundos. `campoIma`: campo do ímã.
- * Ao encostar no ímã, a amostra para ali (e pode ficar grudada).
+ *
+ * Encostada no ímã, a amostra só continua presa enquanto a força magnética
+ * a empurrar contra ele mais do que o peso a puxa de volta (ao longo do
+ * arco; a tração do fio é perpendicular a ele). A cada passo isso é
+ * conferido de novo: se a atração enfraquecer (por exemplo, ao passar da
+ * temperatura de Curie), a amostra se solta e volta a balançar.
  */
 export function passoPendulo(a, campoIma, dt, { ampliar = true } = {}) {
   const pos = posicaoAmostra(a);
   atualizarRemanencia(a, campoIma(pos.x, pos.y));
   const F = forcaMagnetica(a, campoIma, pos.x, pos.y, { ampliar });
+  const arco = forcasNoArco(a, F);
+  if (a.contato) {
+    // de que lado está o ímã (para onde θ teria de ir para entrar nele)
+    const lado = tocaNoAngulo(a, a.theta - 0.01) ? -1 : tocaNoAngulo(a, a.theta + 0.01) ? 1 : 0;
+    const contraOIma = lado * (arco.magnetica + arco.peso);
+    a.forcasContato = { magnetica: lado * arco.magnetica, peso: -lado * arco.peso };
+    if (lado !== 0 && contraOIma > 0) {
+      a.omega = 0; // continua presa
+      return F;
+    }
+    a.contato = false; // a atração não segura mais: solta
+  }
+  a.forcasContato = null;
   const m = massaAmostra(a);
-  const tx = Math.cos(a.theta);
-  const ty = -Math.sin(a.theta);
-  const alfa = (-G * Math.sin(a.theta) + (F.x * tx + F.y * ty) / m) / COMPRIMENTO_FIO - AMORTECIMENTO * a.omega;
+  const alfa = (arco.peso + arco.magnetica) / (m * COMPRIMENTO_FIO) - AMORTECIMENTO * a.omega;
   a.omega = Math.max(-OMEGA_MAX, Math.min(OMEGA_MAX, a.omega + alfa * dt));
   const novo = Math.max(-1.45, Math.min(1.45, a.theta + a.omega * dt));
-  const toca = (th) => {
-    const p = { x: a.px + COMPRIMENTO_FIO * Math.sin(th), y: -COMPRIMENTO_FIO * (1 - Math.cos(th)) };
-    return esferaTocaEletroima(p.x, p.y, RAIO_AMOSTRA);
-  };
-  if (toca(novo)) {
-    // chega até encostar (busca pelo ângulo do contato) e para
+  if (tocaNoAngulo(a, novo)) {
+    // chega até encostar (busca pelo ângulo do contato) e para ali
     let livre = a.theta;
     let bate = novo;
-    if (toca(livre)) livre = Math.min(1.45, a.theta + 0.05);
+    if (tocaNoAngulo(a, livre)) livre = Math.min(1.45, a.theta + 0.05);
     for (let i = 0; i < 20; i++) {
       const meio = (livre + bate) / 2;
-      if (toca(meio)) bate = meio;
+      if (tocaNoAngulo(a, meio)) bate = meio;
       else livre = meio;
     }
     a.theta = livre;
@@ -397,7 +648,6 @@ export function passoPendulo(a, campoIma, dt, { ampliar = true } = {}) {
     a.contato = true;
   } else {
     a.theta = novo;
-    a.contato = false;
   }
   return F;
 }

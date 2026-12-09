@@ -12,7 +12,6 @@
  */
 import {
   APOIO_MINIMO,
-  CURIE_FERRO,
   ELETROIMA,
   ESFERA_SUPER,
   FATOR_AMPLIACAO,
@@ -34,6 +33,11 @@ import {
   dentroDoDisco,
   dentroDoEletroima,
   ehAmpliado,
+  ehFerromagnetico,
+  forcaAbaixoDeTc,
+  mensagemCurie,
+  temperaturaDeReferencia,
+  trocarMaterial,
   esferaDaAmostra,
   forcaLevitacao,
   forcaMagnetica,
@@ -173,7 +177,7 @@ export function montarMateriais(raiz) {
             </div>
             <label class="controle-deslizante" data-campo="temp-ferro">
               <span>Temperatura</span>
-              <input type="range" min="${TEMPERATURA_FERRO.min}" max="${TEMPERATURA_FERRO.max}" step="${TEMPERATURA_FERRO.passo}" value="${TEMPERATURA_FERRO.padrao}" data-acao="temp-ferro" aria-label="Temperatura do ferro (°C)">
+              <input type="range" min="${TEMPERATURA_FERRO.min}" max="${TEMPERATURA_FERRO.max}" step="${TEMPERATURA_FERRO.passo}" value="${TEMPERATURA_FERRO.padrao}" data-acao="temp-ferro" aria-label="Temperatura da amostra (°C)">
               <output data-saida="temp-ferro"></output>
             </label>
             <label class="controle-deslizante" data-campo="temp-super">
@@ -605,6 +609,7 @@ export function montarMateriais(raiz) {
     if (a) {
       saida('nome-amostra').textContent = nomeDaAmostra(a);
       const ferro = a.material === 'ferro';
+      const ferromagnetico = ehFerromagnetico(a.material);
       const sup = a.material === 'supercondutor';
       const mostrar = (campo, sim) => {
         $(`[data-campo="${campo}"]`).hidden = !sim;
@@ -612,13 +617,20 @@ export function montarMateriais(raiz) {
       mostrar('material', aba === 'pendulos');
       mostrar('remover', aba === 'pendulos');
       mostrar('tipo-ferro', ferro);
-      mostrar('temp-ferro', ferro);
+      mostrar('temp-ferro', ferromagnetico);
       mostrar('temp-super', sup);
       mostrar('desmagnetizar', ferro && a.tipoFerro === 'aco');
       $('[data-acao="material"]').value = a.material;
       marcar('ferro-doce', a.tipoFerro === 'doce');
       marcar('aco', a.tipoFerro === 'aco');
       marcar('ver-dentro', a.verDentro);
+      if (ferromagnetico) {
+        // cada material tem a sua faixa (o gadolínio precisa de frio; o cobalto, de muito calor)
+        const faixa = MATERIAIS[a.material].temperatura;
+        const controle = $('[data-acao="temp-ferro"]');
+        controle.min = String(faixa.min);
+        controle.max = String(faixa.max);
+      }
       $('[data-acao="temp-ferro"]').value = String(a.temperaturaFerro);
       saida('temp-ferro').textContent = `${Math.round(a.temperaturaFerro)} °C`;
       $('[data-acao="temp-super"]').value = String(a.temperaturaSuper);
@@ -642,8 +654,13 @@ export function montarMateriais(raiz) {
       } else {
         chave = chaveDescricao(a.material);
         const { classe } = comportamento(a);
-        if (a.material === 'ferro' && classe !== 'ferro') {
-          nota = `Acima de ${CURIE_FERRO} °C (temperatura de Curie), este ferro está se comportando como paramagnético: é atraído só fracamente.`;
+        const mat = MATERIAIS[a.material];
+        if (ehFerromagnetico(a.material) && classe !== 'ferro') {
+          nota = `Acima de ${mat.tc} °C (temperatura de Curie), ${mat.nomeNaFrase} se comporta como paramagnético. A susceptibilidade segue a lei de Curie–Weiss, χ = C/(T − Tc), e fica pequena longe de Tc: agora χ ≈ ${new Intl.NumberFormat('pt-BR', { maximumSignificantDigits: 2 }).format(comportamento(a).chi)}. Este efeito não é ampliado.`;
+        } else if (a.material === 'neodimio' && !a.imantado) {
+          nota = 'Este ímã de neodímio passou da temperatura de Curie e perdeu a magnetização. Resfriado longe de outros ímãs, ele não volta a ser ímã: os domínios ficam desalinhados. Ainda é atraído pelo eletroímã, como o ferro, mas para magnetizá-lo de novo seria preciso um campo de uns 3 T.';
+        } else if (a.material === 'gadolinio' && classe === 'ferro') {
+          nota = `O gadolínio só é ferromagnético abaixo de uns ${mat.tc} °C: num dia quente, ele já é paramagnético.`;
         } else if (a.material === 'ferro' && a.tipoFerro === 'aco' && Math.hypot(a.rem.x, a.rem.y) > 1e4) {
           nota = 'Este aço ficou magnetizado: virou um ímã fraco, mesmo longe do eletroímã.';
         } else if (a.material === 'supercondutor' && classe === 'normal') {
@@ -701,6 +718,16 @@ export function montarMateriais(raiz) {
         `Desvio do fio: ${f1.format(angulo)}°.`,
         `Campo do ímã no centro da amostra: ${formatarCampoT(Math.hypot(b.bx, b.by))}.`,
       ];
+      if (ehFerromagnetico(a.material) && comportamento(a).classe !== 'ferro') {
+        // pêndulo de Curie: a força abaixo de Tc e a de agora, no mesmo lugar
+        const fria = forcaAbaixoDeTc(a, campoIma, p.x, p.y);
+        const ff = Math.hypot(fria.x, fria.y);
+        // (sem ampliação: é a mesma força mostrada acima)
+        partes.push(
+          `No mesmo lugar, abaixo de Tc (a ${Math.round(temperaturaDeReferencia(a.material))} °C): ${formatarForca(ff)}; agora: ${formatarForca(f)}.`,
+        );
+        if (f > 0) partes.push(mensagemCurie(a.material, ff / f));
+      }
       if (a.contato) partes.push('Encostou no ímã.');
       saida('leitura').textContent = partes.join(' ');
     }
@@ -881,10 +908,7 @@ export function montarMateriais(raiz) {
       estado.corrente = Number(el.value);
       campoIma = campoDoEletroima(estado.corrente);
     } else if (acao === 'material' && a) {
-      a.material = el.value;
-      a.rem = { x: 0, y: 0 };
-      a.theta = 0;
-      a.omega = 0;
+      trocarMaterial(a, el.value);
     } else if (acao === 'temp-ferro' && a) a.temperaturaFerro = Number(el.value);
     else if (acao === 'temp-super' && a) a.temperaturaSuper = Number(el.value);
     else if (acao === 'temp-levitacao') estado.levitacao.amostra.temperaturaSuper = Number(el.value);
