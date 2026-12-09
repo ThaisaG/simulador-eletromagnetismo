@@ -18,6 +18,13 @@ import {
   campoComAmostras,
   alturaDeEquilibrio,
   alturaPlaca,
+  ELETROIMA,
+  ehAmpliado,
+  ehFerromagnetico,
+  forcaAbaixoDeTc,
+  forcasNoArco,
+  passoPendulo,
+  posicaoAmostra,
 } from '../src/modulos/materiais/fisica.js';
 import { DESCRICOES, AVISO_AMPLIADO, PERGUNTA, RESPOSTA } from '../src/modulos/materiais/textos.js';
 
@@ -115,13 +122,16 @@ describe('Saturação do ferro', () => {
     expect(modulo(M) / MS_FERRO).toBeGreaterThan(0.99);
   });
 
-  it('acima da temperatura de Curie, o ferro vira paramagnético', () => {
+  it('acima da temperatura de Curie, o ferro vira paramagnético (lei de Curie–Weiss)', () => {
     const a = ferro();
-    a.temperaturaFerro = CURIE_FERRO + 30;
-    expect(comportamento(a).classe).toBe('para');
+    a.temperaturaFerro = 1000;
+    const c = comportamento(a);
+    expect(c.classe).toBe('para');
+    expect(c.chi).toBeCloseTo(MATERIAIS.ferro.curie / (1000 - CURIE_FERRO), 12);
+    expect(c.chi).toBeLessThan(0.02);
     const M = magnetizacao(a, { bx: 0.1, by: 0 });
     expect(modulo(M)).toBeLessThan(MS_FERRO * 1e-3);
-    expect(forcaMagnetica(a, campo, P.x, P.y).x).toBeLessThan(0);
+    expect(forcaMagnetica(a, campo, P.x, P.y).x).toBeLessThan(0); // ainda atraído, fraco
   });
 });
 
@@ -209,5 +219,128 @@ describe('Textos', () => {
 
   it('volume da amostra coerente com o raio de 8 mm', () => {
     expect(VOLUME_AMOSTRA).toBeCloseTo((4 / 3) * Math.PI * 0.008 ** 3, 12);
+  });
+});
+
+describe('Pêndulo de Curie: a amostra solta ao passar de Tc e volta a encostar ao esfriar', () => {
+  const corrente = ELETROIMA.corrente.padrao;
+  const campoPadrao = campoDoEletroima(corrente);
+  /** Simula `segundos` de pêndulo, com a ampliação ligada (como na cena). */
+  function simular(a, segundos = 15) {
+    for (let t = 0; t < segundos; t += 0.002) passoPendulo(a, campoPadrao, 0.002, { ampliar: true });
+    return a;
+  }
+  const FERROS = ['ferro', 'niquel', 'cobalto', 'gadolinio', 'magnetita', 'neodimio'];
+
+  it('a corrente padrão da cena é 2 A', () => {
+    expect(corrente).toBe(2);
+  });
+
+  it('ferro a 25 °C encosta no ímã', () => {
+    const a = criarAmostra('ferro', 0.05);
+    a.temperaturaFerro = 25;
+    simular(a);
+    expect(a.contato).toBe(true);
+    // presa porque a atração, ao longo do arco, vence o peso
+    expect(a.forcasContato.magnetica).toBeGreaterThan(a.forcasContato.peso);
+  });
+
+  it('ferro a 1000 °C se solta e volta a pender do fio, longe do ímã', () => {
+    const a = simular(criarAmostra('ferro', 0.05));
+    expect(a.contato).toBe(true);
+    const thetaContato = a.theta;
+    a.temperaturaFerro = 1000;
+    simular(a);
+    expect(a.contato).toBe(false);
+    expect(a.theta).toBeGreaterThan(thetaContato + 0.2); // afastou-se do ímã
+    expect(Math.abs(a.omega)).toBeLessThan(0.05); // parou de balançar
+  });
+
+  it('ferro resfriado de 1000 °C para 25 °C volta a encostar', () => {
+    const a = simular(criarAmostra('ferro', 0.05));
+    a.temperaturaFerro = 1000;
+    simular(a);
+    expect(a.contato).toBe(false);
+    a.temperaturaFerro = 25;
+    simular(a);
+    expect(a.contato).toBe(true);
+  });
+
+  it.each(FERROS)('%s: encosta frio, solta quente e volta a encostar ao esfriar', (m) => {
+    const t = MATERIAIS[m].temperatura;
+    const a = criarAmostra(m, 0.05);
+    expect(a.temperaturaFerro).toBe(t.padrao);
+    expect(MATERIAIS[m].tc).toBeGreaterThan(t.padrao);
+    simular(a);
+    expect(a.contato).toBe(true);
+    a.temperaturaFerro = t.max;
+    simular(a);
+    expect(a.contato).toBe(false);
+    a.temperaturaFerro = t.padrao;
+    simular(a);
+    expect(a.contato).toBe(true);
+  });
+
+  it.each(FERROS)('%s: acima de Tc não é ampliado e a atração cai pelo menos 100 vezes', (m) => {
+    expect(ehFerromagnetico(m)).toBe(true);
+    const a = criarAmostra(m, 0.05);
+    a.temperaturaFerro = MATERIAIS[m].temperatura.max;
+    expect(ehAmpliado(a)).toBe(false);
+    const p = { x: 0.012, y: 0 };
+    const quente = forcaMagnetica(a, campoPadrao, p.x, p.y, { ampliar: true });
+    expect(quente).toEqual(forcaMagnetica(a, campoPadrao, p.x, p.y));
+    const fria = forcaAbaixoDeTc(a, campoPadrao, p.x, p.y);
+    expect(modulo(fria) / modulo(quente)).toBeGreaterThan(100);
+  });
+
+  it('a ampliação continua valendo para alumínio, cobre, água, bismuto e grafite', () => {
+    for (const m of ['aluminio', 'cobre', 'agua', 'bismuto', 'grafite']) expect(ehAmpliado(criarAmostra(m))).toBe(true);
+    expect(ehAmpliado(criarAmostra('supercondutor'))).toBe(false);
+  });
+
+  it('o contato não prende para sempre: com a corrente desligada, a amostra solta', () => {
+    const a = simular(criarAmostra('ferro', 0.05));
+    expect(a.contato).toBe(true);
+    for (let t = 0; t < 5; t += 0.002) passoPendulo(a, campoDoEletroima(0), 0.002);
+    expect(a.contato).toBe(false);
+  });
+
+  it('forças ao longo do arco: o peso puxa de volta para a vertical', () => {
+    const a = criarAmostra('ferro', 0.05);
+    a.theta = -0.4;
+    expect(forcasNoArco(a, { x: 0, y: 0 }).peso).toBeGreaterThan(0);
+    expect(forcasNoArco(a, { x: -1, y: 0 }).magnetica).toBeLessThan(0); // para o ímã (θ diminui)
+  });
+
+  it('ímã de neodímio aquecido acima de Tc e resfriado longe de outros ímãs não volta a ser ímã', () => {
+    const a = criarAmostra('neodimio', 0.05);
+    const semCampo = { bx: 0, by: 0 };
+    // antes: é um ímã (tem magnetização própria, Br ≈ 1,2 T, mesmo sem campo)
+    expect(a.imantado).toBe(true);
+    expect(modulo(magnetizacao(a, semCampo))).toBeCloseTo(MATERIAIS.neodimio.br / 4e-7 / Math.PI, -3);
+    // aquecido acima de Tc, longe de ímãs
+    a.temperaturaFerro = MATERIAIS.neodimio.tc + 50;
+    atualizarRemanencia(a, semCampo);
+    expect(a.imantado).toBe(false);
+    // resfriado, ainda longe de ímãs
+    a.temperaturaFerro = 20;
+    for (let i = 0; i < 100; i++) atualizarRemanencia(a, semCampo);
+    expect(a.imantado).toBe(false);
+    expect(modulo(magnetizacao(a, semCampo))).toBe(0);
+    // e nem o eletroímã no máximo o magnetiza de novo (seriam precisos uns 3 T)
+    const forte = campoDoEletroima(ELETROIMA.corrente.max);
+    const p = posicaoAmostra(a);
+    atualizarRemanencia(a, forte(0.0095, 0));
+    expect(modulo(magnetizacao(a, semCampo))).toBe(0);
+    expect(p).toBeTruthy();
+  });
+
+  it('a comparação "abaixo de Tc" usa o ímã de neodímio como era antes de aquecer', () => {
+    const a = criarAmostra('neodimio', 0.05);
+    const p = { x: 0.03, y: 0 };
+    const antes = modulo(forcaMagnetica(a, campoPadrao, p.x, p.y));
+    a.temperaturaFerro = 400;
+    atualizarRemanencia(a, campoPadrao(p.x, p.y));
+    expect(modulo(forcaAbaixoDeTc(a, campoPadrao, p.x, p.y))).toBeCloseTo(antes, 6);
   });
 });
