@@ -553,6 +553,12 @@ outras coisas:
   simulação; o ímã não aparece na própria tabela; dobrando a distância entre
   dois discos, a força fica entre 15 e 16,5 vezes menor; atrai/repele e o
   sinal de Fy (y para cima na tabela);
+- as **referências bibliográficas** (`referencias.test.js`): as citações no
+  formato (AUTOR, ano) dos painéis "Como as forças são calculadas?", "Como é
+  calculado?" e "Mais informações" do gaussímetro usam só obras de
+  `src/referencias.js`, sem número de página ou seção; cada painel termina com
+  a lista "Referências" (ABNT, em ordem alfabética) exatamente das obras
+  citadas nele; cada ideia traz a sua fonte;
 - a **robustez da interação** (`robustez.test.js`): os pedaços nascem sem se
   sobrepor; quebrar ao longo dos polos com a interação ligada (mesmo com passos
   de tempo nulos) não gera NaN; ímãs sobrepostos não geram forças infinitas e a
@@ -610,6 +616,7 @@ src/main.js                        navegação entre as páginas
 src/estilo.css                     aparência
 src/fontes.js                      redesenha os canvas quando as fontes terminam de carregar
 src/fontes/                        arquivos das fontes (WOFF2) e licenças
+src/referencias.js                 referências bibliográficas (ABNT) e citações dos painéis
 src/paginas/inicio.js              página inicial com os módulos
 src/modulos/campo-magnetico/       módulo Campo Magnético
   fisica.js                        cálculo do campo (dipolo, polo, Terra, soma)
