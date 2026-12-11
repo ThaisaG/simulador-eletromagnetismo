@@ -342,6 +342,41 @@ na realidade, os prótons giram milhões de vezes por segundo. O botão **ⓘ Ma
 informações** explica por que não se pode entrar com metal na sala do exame. O
 modelo é clássico e simplificado: a descrição completa envolve física quântica.
 
+### No celular
+
+Em telas de celular (até 520 px de largura em pé, ou até 500 px de altura
+deitado), o simulador muda o jeito de mostrar as coisas, sem mudar a física:
+
+- **Versão para celular ou para computador**: o botão 📱/💻, no topo de todas
+  as telas, escolhe a versão. Por padrão (**Automático**), ela segue o tamanho
+  da tela. A escolha fica salva no aparelho e é desfeita com "Automático". No
+  computador, a **Versão para celular** mostra o simulador numa moldura da
+  largura de um celular (360, 390, 412 ou 430 px, em pé ou deitado), para o
+  professor ver exatamente o que os alunos veem. No celular, a **Versão para
+  computador** desenha a página com 1024 px de largura.
+- **Simulação grande**: menus, painéis e explicações ficam em faixas na parte
+  de baixo, que podem ser recolhidas. A dica do Campo Magnético pode ser
+  fechada (e fica fechada neste aparelho).
+- **Gestos**: arrastar com um dedo move os objetos; a **pinça** com dois dedos
+  dá zoom (até 4×; o botão ⤢ 1× tira o zoom); **girar dois dedos sobre um
+  ímã** o gira (além da bolinha de girar).
+- **Bússolas**: a grade tem menos bússolas, maiores.
+- **Toques**: botões e alvos de toque têm pelo menos 44 px.
+- **Gaussímetro**: o mostrador é menor (só o visor; unidade, eixos e ⓘ ficam no
+  painel do objeto) e o botão − o recolhe numa linha com |B|.
+- **Gráficos**: tocar no gráfico (B × tempo ou B × distância) o abre em tela
+  cheia.
+- **Caixas de explicação** ("Como é calculado?", "Como as forças são
+  calculadas?", "Mais informações", "Pergunta para pensar"): ocupam no máximo
+  um terço da tela e fecham ao tocar fora.
+- **Materiais**: em "Comparar todos", um quadro de material por vez, com abas
+  e setas (Ferro, Alumínio, Bismuto, Supercondutor). O painel vai para baixo e
+  pode ser recolhido, como o da Ressonância Magnética.
+- **Celular deitado**: a simulação fica à esquerda e os controles à direita.
+- **Desempenho**: menos linhas de campo e, se os quadros ficarem caros num
+  celular simples, a animação passa a cerca de 30 quadros por segundo (a
+  física continua no tempo real).
+
 ---
 
 ## Como ver o simulador online
@@ -496,6 +531,13 @@ outras coisas:
   (`superposicao.test.js`);
 - os tipos de ímã: a ferradura vista de longe é igual a um dipolo, e entre as pontas
   o campo vai do Norte para o Sul (`imas.test.js`);
+- a **versão para celular** (`celular.test.js`): a escolha da versão é salva e
+  desfeita com "Automático"; celulares de 360 a 430 px, em pé e deitados, usam a
+  versão para celular e o computador não; a moldura aparece só no computador;
+  a pinça mantém sob os dedos o ponto que estava sob eles e não sai do mundo;
+  girar os dedos gira o ímã do mesmo tanto; a animação só economiza quadros no
+  celular; o mostrador do gaussímetro é menor no celular; menos linhas de campo
+  com densidade menor;
 - as linhas de campo calculadas numericamente seguem a curva exata do dipolo,
   r = C·sen²θ, e saem do polo Norte para chegar ao polo Sul (`linhas.test.js`);
 - as marcas da régua correspondem à escala da tela (`regua.test.js`);
@@ -616,6 +658,8 @@ outras coisas:
 index.html                         página principal
 public/                            ícones do aplicativo
 src/main.js                        navegação entre as páginas
+src/versao.js                      versão para celular ou computador (botão 📱/💻 e moldura de celular)
+src/tela.js                        celular em pé ou deitado, ritmo da animação, gestos de dois dedos
 src/estilo.css                     aparência
 src/fontes.js                      redesenha os canvas quando as fontes terminam de carregar
 src/fontes/                        arquivos das fontes (WOFF2) e licenças

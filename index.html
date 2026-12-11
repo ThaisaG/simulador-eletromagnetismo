@@ -3,6 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>
+      // "Versão para computador" escolhida num celular: a página é desenhada
+      // com 1024 px de largura (antes do primeiro desenho; ver src/versao.js)
+      try {
+        if (localStorage.getItem('simulador-versao') === 'computador' && Math.min(screen.width, screen.height) <= 500 && !/[?&]moldura/.test(location.search))
+          document.querySelector('meta[name="viewport"]').setAttribute('content', 'width=1024');
+      } catch (e) {}
+    </script>
     <meta name="description" content="Simulador web aberto para o ensino de Eletromagnetismo no Ensino Médio – Projeto FAPERN/PROFIS-UFERSA." />
     <meta name="theme-color" content="#b3541e" />
     <link rel="icon" href="/icone.svg" type="image/svg+xml" />
