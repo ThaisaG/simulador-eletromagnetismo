@@ -88,6 +88,7 @@ import {
 import { COR_TOTAL, medirNaSonda, separarFontes, textosDoCalculo } from './calculo.js';
 import { EIXOS, FORMULAS_AVANCADO, FORMULAS_BASICO } from './textos-calculo.js';
 import { TEXTO_GAUSSIMETRO } from './info-gaussimetro.js';
+import { TEXTO_FORCAS_AVANCADO, TEXTO_FORCAS_BASICO, forcasSobre, nomeDoObjeto, textosDasForcas } from './forcas-explicadas.js';
 import { aoCarregarFontes } from '../../fontes.js';
 
 /** Largura (em metros) da menor dimensão visível da tela. */
@@ -195,6 +196,7 @@ export function montarCampoMagnetico(raiz) {
           <button type="button" class="botao pequeno secundario" data-acao="pausar" aria-pressed="false"><span data-saida="pausar">⏸<span class="longo"> Pausar</span></span></button>
           <button type="button" class="botao pequeno secundario" data-acao="camara-lenta" aria-pressed="false" aria-label="Câmera lenta">🐢<span class="longo"> Câmera lenta</span></button>
           <button type="button" class="botao pequeno secundario" data-acao="forcas" aria-pressed="true" aria-label="Setas de força">➚<span class="longo"> Forças</span></button>
+          <button type="button" class="botao pequeno secundario" data-acao="info-forcas" aria-expanded="false" aria-controls="painel-forcas" aria-label="Como as forças são calculadas?" title="Como as forças são calculadas?">ⓘ<span class="muito-longo"> Como as forças são calculadas?</span></button>
           <button type="button" class="botao pequeno secundario" data-acao="pergunta" aria-label="Pergunta para pensar">❓</button>
         </div>
         <div class="painel-ima" hidden role="group" aria-labelledby="nome-ima">
@@ -288,6 +290,23 @@ export function montarCampoMagnetico(raiz) {
             </div>
             <div class="texto-calculo" data-aba-calculo="basico" role="tabpanel">${FORMULAS_BASICO}</div>
             <div class="texto-calculo" data-aba-calculo="avancado" role="tabpanel" hidden>${FORMULAS_AVANCADO}</div>
+          </div>
+        </section>
+        <section class="painel-calculo painel-forcas" id="painel-forcas" hidden aria-labelledby="titulo-forcas">
+          <div class="calculo-topo">
+            <strong id="titulo-forcas">Como as forças são calculadas?</strong>
+            <button type="button" class="fechar" data-acao="fechar-forcas" aria-label="Fechar o painel Como as forças são calculadas">✕</button>
+          </div>
+          <div class="calculo-corpo">
+            <h3>Ao vivo: o ímã selecionado</h3>
+            <div class="calculo-vivo" data-saida="forcas-vivo" aria-live="polite"></div>
+            <h3>Explicação</h3>
+            <div class="grafico-abas" role="tablist" aria-label="Nível da explicação">
+              <button type="button" role="tab" class="aba" data-acao="aba-forcas" data-aba="basico" aria-selected="true">Básico</button>
+              <button type="button" role="tab" class="aba" data-acao="aba-forcas" data-aba="avancado" aria-selected="false">Avançado</button>
+            </div>
+            <div class="texto-calculo" data-aba-forcas="basico" role="tabpanel">${TEXTO_FORCAS_BASICO}</div>
+            <div class="texto-calculo" data-aba-forcas="avancado" role="tabpanel" hidden>${TEXTO_FORCAS_AVANCADO}</div>
           </div>
         </section>
         <div class="aviso-ima" role="status" hidden>
@@ -704,6 +723,7 @@ export function montarCampoMagnetico(raiz) {
     desenharBussolasAvulsas();
     desenharGaussimetros();
     atualizarCalculo();
+    atualizarForcas();
     if (!animando && estado.bussolas.some((b) => !emRepouso(b, campoEm(b.x, b.y)))) {
       iniciarAnimacao();
     }
@@ -1739,6 +1759,11 @@ export function montarCampoMagnetico(raiz) {
       const g = gaussimetroSelecionado();
       if (g) abrirCalculo(g);
     } else if (acao === 'fechar-calculo') fecharCalculo();
+    else if (acao === 'info-forcas') {
+      if (painelForcas.hidden) abrirForcas();
+      else fecharForcas();
+    } else if (acao === 'fechar-forcas') fecharForcas();
+    else if (acao === 'aba-forcas') mostrarAbaForcas(botao.dataset.aba);
     else if (acao === 'vetores') estado.vetores = !estado.vetores;
     else if (acao === 'aba-calculo') mostrarAbaCalculo(botao.dataset.aba);
     else if (acao === 'grade') estado.mostrarGrade = !estado.mostrarGrade;
@@ -1870,13 +1895,16 @@ export function montarCampoMagnetico(raiz) {
   function aoTeclarNaPagina(ev) {
     if (ev.key === 'Escape') {
       fecharMenus();
-      if (!janelaInfo.open) fecharCalculo();
+      if (!janelaInfo.open) {
+        fecharCalculo();
+        fecharForcas();
+      }
       if (ferramentaLinha) ativarFerramentaLinha(false);
     }
   }
 
   // ---- Painel "Como é calculado?" ----
-  const painelCalculo = $('.painel-calculo');
+  const painelCalculo = $('.painel-calculo:not(.painel-forcas)');
   const saidaCalculo = $('[data-saida="calculo-vivo"]');
   const saidaEixosVisor = $('[data-saida="calculo-eixos-visor"]');
   let ultimoCalculo = '';
@@ -1893,6 +1921,7 @@ export function montarCampoMagnetico(raiz) {
   const escaparHtml = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   function abrirCalculo(g) {
+    fecharForcas(); // um painel de explicação de cada vez
     estado.calculoId = g.id;
     if (!estado.vetoresJaLigado) {
       estado.vetores = true;
@@ -2010,6 +2039,121 @@ export function montarCampoMagnetico(raiz) {
     if (html !== ultimoCalculo) {
       saidaCalculo.innerHTML = html;
       ultimoCalculo = html;
+    }
+  }
+
+  // ---- Painel "Como as forças são calculadas?" ----
+  const painelForcas = $('.painel-forcas');
+  const botaoInfoForcas = $('[data-acao="info-forcas"]');
+  const saidaForcas = $('[data-saida="forcas-vivo"]');
+  let ultimoForcas = '';
+
+  function abrirForcas() {
+    fecharCalculo();
+    painelForcas.hidden = false;
+    botaoInfoForcas.setAttribute('aria-expanded', 'true');
+    ultimoForcas = '';
+    painelForcas.querySelector('.calculo-corpo').scrollTop = 0;
+    pedirDesenho();
+  }
+
+  function fecharForcas() {
+    if (painelForcas.hidden) return;
+    painelForcas.hidden = true;
+    botaoInfoForcas.setAttribute('aria-expanded', 'false');
+    canvas.parentElement.classList.remove('calculo-aberto');
+  }
+
+  function mostrarAbaForcas(aba) {
+    for (const b of painelForcas.querySelectorAll('[data-acao="aba-forcas"]')) {
+      b.setAttribute('aria-selected', String(b.dataset.aba === aba));
+    }
+    for (const d of painelForcas.querySelectorAll('[data-aba-forcas]')) d.hidden = d.dataset.abaForcas !== aba;
+  }
+
+  /**
+   * No computador, o painel fica à direita, embaixo dos botões da mesa, e
+   * passa para a esquerda (embaixo dos controles) se cobrir o ímã
+   * selecionado; no celular, fica embaixo (ou em cima).
+   */
+  function posicionarForcas(ima) {
+    const area = canvas.parentElement;
+    area.classList.add('calculo-aberto');
+    const noCelular = !!celular?.matches;
+    const topoNormal = noCelular ? 4 : barraMesa.offsetTop + barraMesa.offsetHeight + 8;
+    const topoAlt = !noCelular && !painelIma.hidden ? painelIma.offsetTop + painelIma.offsetHeight + 8 : 8;
+    painelForcas.style.setProperty('--topo-forcas', `${topoNormal}px`);
+    painelForcas.style.setProperty('--topo-alternativo', `${topoAlt}px`);
+    painelForcas.style.setProperty('--folga-grafico', grafico?.visivel ? `${painelGrafico.offsetHeight + 8}px` : '0px');
+    if (!ima) return;
+    const c = centroDeMassa(ima);
+    const p = paraTela(c.x, c.y);
+    let livreNormal;
+    let livreAlternativo;
+    if (noCelular) {
+      const h = painelForcas.offsetHeight;
+      livreNormal = altura - 4 - h - p.y;
+      livreAlternativo = p.y - (4 + h);
+    } else {
+      const w = painelForcas.offsetWidth;
+      livreNormal = p.y < topoNormal ? Infinity : largura - 8 - w - p.x;
+      livreAlternativo = p.y < topoAlt ? Infinity : p.x - (8 + w);
+    }
+    const alt = painelForcas.classList.contains('alternativo');
+    const atual = alt ? livreAlternativo : livreNormal;
+    const outro = alt ? livreNormal : livreAlternativo;
+    if (atual < 60 && outro > atual + 40) painelForcas.classList.toggle('alternativo');
+  }
+
+  /** Reescreve a parte "ao vivo" (só quando algum número mudou). */
+  function atualizarForcas() {
+    if (painelForcas.hidden) return;
+    const obj = selecionado();
+    const dados = forcasSobre(obj, estado.imas);
+    posicionarForcas(dados ? obj : null);
+    let html;
+    if (!dados) {
+      const motivo = obj
+        ? `${escaparHtml(nomeDoObjeto(obj, estado.imas))} não é um ímã que se move.`
+        : 'Nenhum ímã selecionado.';
+      html = `<p class="calculo-aviso">${motivo} Toque num ímã para ver as forças sobre ele.</p>`;
+    } else {
+      const t = textosDasForcas(dados, estado.imas);
+      const linhas = t.linhas
+        .map(
+          (l) =>
+            `<tr><th scope="row">${escaparHtml(l.nome)}</th><td>${l.distancia}</td><td>${l.fx}</td><td>${l.fy}</td><td>${l.modulo}</td><td>${l.efeito}</td></tr>`,
+        )
+        .join('');
+      const notas = [];
+      if (!estado.interacao) {
+        notas.push('A interação entre ímãs está desligada: as forças existem, mas os ímãs não se movem.');
+      } else if (obj.fixo) {
+        notas.push('Este ímã está fixado: as forças agem, mas ele não se move.');
+      }
+      if (estado.terra.ligado) notas.push('O campo da Terra não entra nas forças (é fraco demais para mover os ímãs na mesa).');
+      html = `
+        <p class="calculo-onde">${escaparHtml(nomeDoObjeto(obj, estado.imas))}</p>
+        <p>Momento magnético: <span class="formula">m = ${t.momento}</span></p>
+        <p>Força resultante: <span class="formula">|F| = ${t.total.modulo}</span>${
+          t.direcao ? `, a ${t.direcao} do eixo x` : ''
+        } <span class="calculo-componentes">(Fx = ${t.total.fx}, Fy = ${t.total.fy})</span></p>
+        ${t.torque ? `<p>Torque: <span class="formula">τ = ${t.torque}</span></p>` : ''}
+        ${
+          t.linhas.length
+            ? `<div class="tabela-rolagem"><table class="tabela-calculo">
+            <thead><tr><th scope="col">Fonte</th><th scope="col">Distância</th><th scope="col">Fx</th><th scope="col">Fy</th><th scope="col">|F|</th><th scope="col">Efeito</th></tr></thead>
+            <tbody>${linhas}</tbody>
+            <tfoot><tr><th scope="row">Total (soma)</th><td></td><td>${t.total.fx}</td><td>${t.total.fy}</td><td>${t.total.modulo}</td><td></td></tr></tfoot>
+          </table></div>`
+            : '<p>Não há outros ímãs nem correntes na mesa: nenhuma força age sobre este ímã.</p>'
+        }
+        <p class="nota-calculo">Eixos: x para a direita, y para cima. Distância entre os centros. A força de contato, quando os ímãs se encostam, não entra na tabela nem na seta.</p>
+        ${notas.map((n) => `<p class="nota-calculo">${n}</p>`).join('')}`;
+    }
+    if (html !== ultimoForcas) {
+      saidaForcas.innerHTML = html;
+      ultimoForcas = html;
     }
   }
 
