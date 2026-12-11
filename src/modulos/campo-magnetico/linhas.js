@@ -122,9 +122,12 @@ export function linhasPorIma(momento) {
  * @param {object} fontes resultado de montarFontes()
  * @param {{x0:number,y0:number,x1:number,y1:number}} vista área visível (m)
  * @param {number} escala pixels por metro (define o tamanho do passo)
+ * @param {{densidade?: number}} [extra] densidade < 1: menos linhas (celular)
  * @returns {Array<Array<{x:number,y:number}>>} linhas, no sentido de B
  */
-export function calcularLinhas(imas, fontes, vista, escala) {
+export function calcularLinhas(imas, fontes, vista, escala, { densidade = 1 } = {}) {
+  // pelo menos uma linha por polo ou segmento
+  const quantas = (n) => Math.max(1, Math.round(n * densidade));
   const campo = (x, y) => campoTotal(fontes, x, y);
   const margemX = (vista.x1 - vista.x0) * 0.15;
   const margemY = (vista.y1 - vista.y0) * 0.15;
@@ -144,17 +147,17 @@ export function calcularLinhas(imas, fontes, vista, escala) {
   for (const ima of imas) {
     const { circulos, segmentos } = partidaDasLinhas(ima, vista, escala);
     if (circulos.length) {
-      const n = linhasPorIma(ima.momento);
+      const n = quantas(linhasPorIma(ima.momento));
       for (const c of circulos) linhasPeloCirculo(c, n, campo, opcoes, linhas);
     }
-    for (const s of segmentos) linhasPeloSegmento(s, campo, opcoes, linhas);
+    for (const s of segmentos) linhasPeloSegmento({ ...s, n: quantas(s.n) }, campo, opcoes, linhas);
   }
 
   // Campo uniforme (Terra): linhas que entram pelas bordas da tela
   const u = fontes.uniforme;
   const bu = u ? Math.hypot(u.bx, u.by) : 0;
   if (bu > 0) {
-    const espacamento = 80 / escala;
+    const espacamento = 80 / escala / densidade;
     const borda = amostrarBorda(vista, 400);
     const fluxos = borda.map((a) => {
       const b = campo(a.x, a.y);

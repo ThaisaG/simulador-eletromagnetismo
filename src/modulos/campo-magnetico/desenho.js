@@ -789,6 +789,20 @@ export const COMPRIMENTO_SONDA = SONDA_PX.haste + SONDA_PX.cabo;
 export const MOSTRADOR_PX = { largura: 140, altura: 148 };
 
 /**
+ * Tamanho do mostrador em cada modo:
+ *  - 'completo' (computador): visor, botões de unidade e faixa dos eixos;
+ *  - 'compacto' (celular): só o visor (unidade e eixos ficam no painel do objeto);
+ *  - 'recolhido' (celular): uma linha com |B|.
+ */
+export const TAMANHOS_MOSTRADOR = {
+  completo: MOSTRADOR_PX,
+  compacto: { largura: 120, altura: 80 },
+  recolhido: { largura: 120, altura: 28 },
+};
+
+export const tamanhoDoMostrador = (modo = 'completo') => TAMANHOS_MOSTRADOR[modo] ?? MOSTRADOR_PX;
+
+/**
  * Pequenos eixos x e y junto ao visor, mostrando a convenção em uso:
  *  - 'tela': x para a direita e y para cima;
  *  - 'sonda': girados com a sonda (y para a ponta, x perpendicular,
@@ -852,14 +866,19 @@ const BOTOES_UNIDADE = [
  * @returns {{info:{x:number,y:number,r:number},
  *            unidades:Array<{unidade:string,x:number,y:number,w:number,h:number}>}}
  */
-export function partesDoMostrador(x, y) {
-  const { largura: w } = MOSTRADOR_PX;
+export function partesDoMostrador(x, y, modo = 'completo') {
+  const { largura: w, altura: h } = tamanhoDoMostrador(modo);
+  if (modo !== 'completo') {
+    // só o botão de recolher/abrir o mostrador (o toque vale num círculo maior)
+    return { recolher: { x: x + w - 13, y: y + (modo === 'recolhido' ? h / 2 : 12), r: 9 }, unidades: [], info: null, eixos: null };
+  }
   const lw = (w - 12) / 3;
   return {
     info: { x: x + w - 15, y: y + 12, r: 10 },
     unidades: BOTOES_UNIDADE.map(([unidade], i) => ({ unidade, x: x + 6 + i * lw, y: y + 84, w: lw, h: 22 })),
     // faixa dos eixos (tocar troca entre os eixos da tela e os da sonda)
     eixos: { x: x + 6, y: y + 110, w: w - 12, h: 34 },
+    recolher: null,
   };
 }
 
@@ -955,6 +974,11 @@ export function desenharFioSonda(ctx, de, dir, ate, dirAte) {
  * @param {boolean} m.selecionado
  */
 export function desenharMostrador(ctx, x, y, m) {
+  const modo = m.modo ?? 'completo';
+  if (modo !== 'completo') {
+    desenharMostradorPequeno(ctx, x, y, m, modo);
+    return;
+  }
   const { largura: w, altura: h } = MOSTRADOR_PX;
   ctx.save();
   if (m.selecionado) {
@@ -1038,6 +1062,93 @@ export function desenharMostrador(ctx, x, y, m) {
     ctx.fillStyle = ligado ? '#ffffff' : '#1f4e8c';
     ctx.fillText(BOTOES_UNIDADE[i][1], b.x + b.w / 2, b.y + b.h / 2 + 0.5);
   }
+  ctx.restore();
+}
+
+/**
+ * Mostrador do celular: menor (só o visor) ou recolhido numa linha com |B|.
+ * O botão no canto recolhe ou abre o mostrador.
+ */
+function desenharMostradorPequeno(ctx, x, y, m, modo) {
+  const { largura: w, altura: h } = tamanhoDoMostrador(modo);
+  const partes = partesDoMostrador(x, y, modo);
+  ctx.save();
+  if (m.selecionado) {
+    retanguloRedondo(ctx, x - 4, y - 4, w + 8, h + 8, 10);
+    ctx.strokeStyle = CORES.selecao;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.shadowColor = 'rgba(0,0,0,0.3)';
+  ctx.shadowBlur = 5;
+  ctx.shadowOffsetY = 2;
+  retanguloRedondo(ctx, x, y, w, h, 8);
+  ctx.fillStyle = modo === 'recolhido' ? '#c5d6b8' : '#eceff1';
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#37474f';
+  ctx.stroke();
+  ctx.textBaseline = 'middle';
+  const modulo = m.linhas?.[2];
+  if (modo === 'recolhido') {
+    ctx.fillStyle = '#1b2a1b';
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 12px Nunito, system-ui, sans-serif';
+    const numero = /\d+$/.exec(m.titulo)?.[0];
+    const texto = modulo ? `${numero ? `${numero}: ` : ''}|B| ${modulo.valor}` : m.aviso ?? '';
+    ctx.fillText(texto, x + 8, y + h / 2 + 0.5, w - 34);
+  } else {
+    ctx.fillStyle = '#263238';
+    ctx.font = 'bold 11px Nunito, system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(m.titulo, x + 7, y + 11.5, w - 30);
+    retanguloRedondo(ctx, x + 5, y + 22, w - 10, 52, 4);
+    ctx.fillStyle = '#c5d6b8';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#7d8f73';
+    ctx.stroke();
+    if (m.linhas) {
+      m.linhas.forEach((l, i) => {
+        const yy = y + 22 + 2 + 16 * (i + 0.5);
+        ctx.font = 'bold 12px Nunito, system-ui, sans-serif';
+        ctx.fillStyle = l.cor ?? '#1b2a1b';
+        ctx.textAlign = 'left';
+        ctx.fillText(l.rotulo, x + 9, yy);
+        ctx.font = 'bold 13px Nunito, system-ui, sans-serif';
+        ctx.fillStyle = '#1b2a1b';
+        ctx.textAlign = 'right';
+        ctx.fillText(l.valor, x + w - 9, yy);
+      });
+    } else {
+      ctx.font = 'bold 12px Nunito, system-ui, sans-serif';
+      ctx.fillStyle = '#1b2a1b';
+      ctx.textAlign = 'center';
+      ctx.fillText(m.aviso ?? '', x + w / 2, y + 48);
+    }
+  }
+  // botão de recolher (−) ou abrir (+)
+  const b = partes.recolher;
+  ctx.beginPath();
+  ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = '#1f4e8c';
+  ctx.stroke();
+  ctx.strokeStyle = '#1f4e8c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(b.x - 4, b.y);
+  ctx.lineTo(b.x + 4, b.y);
+  if (modo === 'recolhido') {
+    ctx.moveTo(b.x, b.y - 4);
+    ctx.lineTo(b.x, b.y + 4);
+  }
+  ctx.stroke();
   ctx.restore();
 }
 
