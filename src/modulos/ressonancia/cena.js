@@ -5,6 +5,7 @@
  *  - Livre: todos os controles liberados.
  */
 import { aoCarregarFontes } from '../../fontes.js';
+import { htmlAlcaPainel, ligarAlcaPainel } from '../../tela.js';
 import {
   B0,
   DURACAO_PULSO,
@@ -80,6 +81,7 @@ export function montarRessonancia(raiz) {
           <canvas role="img" aria-label="Aparelho de ressonância magnética em corte: um grande solenoide com uma fatia do corpo dentro, cerca de 30 prótons desenhados como pequenos ímãs, e uma bobina receptora ligada a um gráfico do sinal pelo tempo."></canvas>
         </div>
         <aside class="rm-painel">
+          ${htmlAlcaPainel()}
           <div class="rm-modos" role="tablist" aria-label="Modo">
             <button type="button" role="tab" class="aba" data-acao="modo-aula" aria-selected="true">Aula</button>
             <button type="button" role="tab" class="aba" data-acao="modo-livre" aria-selected="false">Livre</button>
@@ -123,6 +125,7 @@ export function montarRessonancia(raiz) {
             <button type="button" class="botao secundario" data-acao="anterior">← Anterior</button>
             <button type="button" class="botao" data-acao="proxima">Próxima etapa →</button>
           </nav>
+          <p class="rm-rodape-painel" aria-hidden="true">${NOTA_MODELO}</p>
         </aside>
       </div>
       <p class="rm-rodape">${NOTA_MODELO}</p>
@@ -390,7 +393,8 @@ export function montarRessonancia(raiz) {
       largura: g.w,
       altura: g.h - 16,
       series,
-      rotuloX: 't (s, em câmera lenta)',
+      // gráfico estreito (celular deitado): rótulo curto, sem cobrir o "sinal"
+      rotuloX: g.w < 230 ? 't (s)' : 't (s, em câmera lenta)',
       rotuloY: 'sinal',
       zeroY: false,
       faixaX: { min: t1 - JANELA_S, max: t1 },
@@ -568,6 +572,7 @@ export function montarRessonancia(raiz) {
   canvas.addEventListener('pointerdown', aoTocarCanvas);
   janelaInfo.addEventListener('close', aoFecharInfo);
   document.addEventListener('visibilitychange', aoMudarVisibilidade);
+  const desligarAlca = ligarAlcaPainel(raiz.querySelector('.rm-corpo'));
   const observador = new ResizeObserver(() => redimensionar());
   observador.observe(canvas.parentElement);
 
@@ -578,6 +583,7 @@ export function montarRessonancia(raiz) {
 
   return () => {
     desmontado = true;
+    desligarAlca();
     pararFontes();
     observador.disconnect();
     fecharInfo();

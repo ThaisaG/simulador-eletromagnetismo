@@ -67,6 +67,7 @@ import {
 } from './desenho.js';
 import { distribuirSementes, tracarLinha } from '../campo-magnetico/linhas.js';
 import { CORES, desenharLinhas } from '../campo-magnetico/desenho.js';
+import { ehCelular, htmlAlcaPainel, ligarAlcaPainel } from '../../tela.js';
 
 const ABAS = [
   ['pendulos', 'Pêndulos'],
@@ -76,6 +77,10 @@ const ABAS = [
 ];
 /** Os quatro tipos de "Comparar todos" e a distância (m) do apoio à face do ímã. */
 const COMPARAR = ['ferro', 'aluminio', 'bismuto', 'supercondutor'];
+/** Nomes nas abas do celular (um quadro de material por vez). */
+const NOMES_ESTACAO = ['Ferro', 'Alumínio', 'Bismuto', 'Super&shy;condutor'];
+/** Altura (px) da faixa das abas dos materiais, no celular. */
+const FAIXA_ESTACOES = 52;
 const DISTANCIA_COMPARAR = 0.05;
 /** Regiões do mundo (m) mostradas em cada vista. */
 const MUNDO = {
@@ -127,8 +132,16 @@ export function montarMateriais(raiz) {
       <div class="rm-corpo">
         <div class="rm-area">
           <canvas tabindex="0" aria-label="Eletroímã e amostras de materiais penduradas por fios, com a seta da força magnética sobre cada uma. Arraste as amostras para perto ou longe do ímã."></canvas>
+          <div class="mt-estacoes" role="group" aria-label="Material mostrado">
+            <button type="button" class="seta-estacao" data-acao="estacao-anterior" aria-label="Material anterior">‹</button>
+            <div class="abas-estacao" role="tablist" aria-label="Materiais">
+              ${NOMES_ESTACAO.map((nome, i) => `<button type="button" role="tab" class="aba" data-estacao="${i}" aria-selected="${i === 0}">${nome}</button>`).join('')}
+            </div>
+            <button type="button" class="seta-estacao" data-acao="estacao-seguinte" aria-label="Próximo material">›</button>
+          </div>
         </div>
         <aside class="rm-painel mt-painel">
+          ${htmlAlcaPainel()}
           <div class="rm-modos mt-abas" role="tablist" aria-label="Cena">
             ${ABAS.map(([id, nome]) => `<button type="button" role="tab" class="aba" data-aba="${id}" aria-selected="false">${nome}</button>`).join('')}
           </div>
@@ -204,6 +217,7 @@ export function montarMateriais(raiz) {
             <p data-saida="texto-explica"></p>
             <p class="mt-nota" data-saida="nota-explica" hidden></p>
           </details>
+          <p class="rm-rodape-painel" aria-hidden="true">${NOTA_MODELO}</p>
         </aside>
       </div>
       <p class="rm-rodape">${NOTA_MODELO}</p>
@@ -239,6 +253,7 @@ export function montarMateriais(raiz) {
   estado.selecionada.pendulos = estado.amostras[0].id;
   estado.selecionada.comparar = estado.comparacao[0].id;
   let aba = 'pendulos';
+  let estacao = 0; // no celular, "Comparar todos" mostra um material por vez
   let largura = 0;
   let altura = 0;
   let desmontado = false;
@@ -276,6 +291,13 @@ export function montarMateriais(raiz) {
     if (aba === 'pendulos') return [{ tipo: 'pendulos', ...ajustar(tudo, MUNDO.pendulos), amostras: estado.amostras }];
     if (aba === 'super') return [{ tipo: 'super', ...ajustar(tudo, MUNDO.super) }];
     if (aba === 'grafite') return [{ tipo: 'grafite', ...ajustar(tudo, MUNDO.grafite, 14) }];
+    // celular: uma estação por vez, embaixo das abas dos materiais
+    if (ehCelular()) {
+      const caixa = { x: 0, y: FAIXA_ESTACOES, w: largura, h: Math.max(1, altura - FAIXA_ESTACOES) };
+      const a = estado.comparacao[estacao];
+      const c2 = { ...caixa, y: caixa.y + 18, h: caixa.h - 18 };
+      return [{ tipo: 'estacao', ...ajustar(c2, MUNDO.estacao, 4), caixa, amostras: [a], indice: estacao }];
+    }
     // comparar: 4 estações, em 2 × 2 ou numa fileira (tela muito larga)
     const fileira = largura / altura > 2.6;
     const col = fileira ? 4 : 2;
@@ -562,7 +584,8 @@ export function montarMateriais(raiz) {
     ctx.fillRect(0, 0, largura, altura);
     vistas = calcularVistas();
     vistas.forEach((v, i) => {
-      if (v.tipo === 'pendulos' || v.tipo === 'estacao') desenharVistaPendulos(v, agora, i);
+      // (no celular, a única estação mostrada guarda o número do material)
+      if (v.tipo === 'pendulos' || v.tipo === 'estacao') desenharVistaPendulos(v, agora, v.indice ?? i);
       else if (v.tipo === 'super') desenharVistaSuper(v, agora);
       else desenharVistaGrafite(v);
     });
@@ -576,6 +599,8 @@ export function montarMateriais(raiz) {
   // ---- Painel ----
   function atualizarPainel() {
     for (const b of raiz.querySelectorAll('[data-aba]')) b.setAttribute('aria-selected', String(b.dataset.aba === aba));
+    raiz.querySelector('.cena-mt').classList.toggle('comparando', aba === 'comparar');
+    for (const b of raiz.querySelectorAll('[data-estacao]')) b.setAttribute('aria-selected', String(Number(b.dataset.estacao) === estacao));
     for (const el of raiz.querySelectorAll('[data-para]')) el.hidden = !el.dataset.para.split(' ').includes(aba);
     const marcar = (acao, ligado) => $(`[data-acao="${acao}"]`).setAttribute('aria-pressed', String(ligado));
     marcar('linhas', estado.linhas);
@@ -864,16 +889,33 @@ export function montarMateriais(raiz) {
     estado.selecionada.pendulos = a.id;
   }
 
+  /** Celular: mostra o quadro de outro material (e o seleciona). */
+  function mudarEstacao(i) {
+    estacao = (i + COMPARAR.length) % COMPARAR.length;
+    estado.selecionada.comparar = estado.comparacao[estacao].id;
+    arrasto = null;
+    atualizarPainel();
+  }
+
   function aoClicar(ev) {
     const aba0 = ev.target.closest('[data-aba]');
     if (aba0) {
       mudarAba(aba0.dataset.aba);
       return;
     }
+    const est = ev.target.closest('[data-estacao]');
+    if (est) {
+      mudarEstacao(Number(est.dataset.estacao));
+      return;
+    }
     const botao = ev.target.closest('button[data-acao]');
     if (!botao) return;
     const acao = botao.dataset.acao;
     const a = selecionada();
+    if (acao === 'estacao-anterior' || acao === 'estacao-seguinte') {
+      mudarEstacao(estacao + (acao === 'estacao-seguinte' ? 1 : -1));
+      return;
+    }
     if (acao === 'adicionar') adicionarAmostra();
     else if (acao === 'linhas') estado.linhas = !estado.linhas;
     else if (acao === 'gaussimetro') estado.gaussimetro = !estado.gaussimetro;
@@ -883,6 +925,7 @@ export function montarMateriais(raiz) {
     else if (acao === 'recolocar') {
       estado.comparacao = criarComparacao();
       estado.selecionada.comparar = estado.comparacao[0].id;
+      if (ehCelular()) estado.selecionada.comparar = estado.comparacao[estacao].id;
     } else if (acao === 'resposta') estado.resposta = !estado.resposta;
     else if (acao === 'soltar-placa') {
       estado.placa.z = 0.004;
@@ -928,6 +971,7 @@ export function montarMateriais(raiz) {
   canvas.addEventListener('pointerup', aoSoltar);
   canvas.addEventListener('pointercancel', aoSoltar);
 
+  const desligarAlca = ligarAlcaPainel($('.rm-corpo'));
   const observador = new ResizeObserver(() => redimensionar());
   observador.observe(canvas.parentElement);
   redimensionar();
@@ -936,6 +980,7 @@ export function montarMateriais(raiz) {
 
   return () => {
     desmontado = true;
+    desligarAlca();
     observador.disconnect();
     raiz.removeEventListener('click', aoClicar);
     raiz.removeEventListener('input', aoMudar);

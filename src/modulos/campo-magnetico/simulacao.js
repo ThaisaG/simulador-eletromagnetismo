@@ -11,7 +11,7 @@
  * economizar bateria em celulares simples.
  */
 import { campoTerra, campoTotal, modulo } from './fisica.js';
-import { TIPOS, ehPedaco } from './imas.js';
+import { TIPOS, contornoLocal, ehPedaco } from './imas.js';
 import {
   CORTES,
   TEXTO_DOMINIOS,
@@ -84,17 +84,24 @@ import {
   desenharSonda,
   desenharVetoresSonda,
   partesDoMostrador,
+  tamanhoDoMostrador,
 } from './desenho.js';
 import { COR_TOTAL, medirNaSonda, separarFontes, textosDoCalculo } from './calculo.js';
 import { EIXOS, FORMULAS_AVANCADO, FORMULAS_BASICO } from './textos-calculo.js';
 import { TEXTO_GAUSSIMETRO } from './info-gaussimetro.js';
 import { TEXTO_FORCAS_AVANCADO, TEXTO_FORCAS_BASICO, forcasSobre, nomeDoObjeto, textosDasForcas } from './forcas-explicadas.js';
 import { aoCarregarFontes } from '../../fontes.js';
+import { criarRitmo, diferencaDeAngulo, ehCelular, geometriaDosDedos, limitarCentro, zoomDaPinca } from '../../tela.js';
 
 /** Largura (em metros) da menor dimensão visível da tela. */
 const LARGURA_VISIVEL = 0.3;
-/** Distância entre bússolas, em pixels de tela. */
+/** Distância entre bússolas, em pixels de tela (no celular, menos bússolas e maiores). */
 const ESPACO_BUSSOLAS = 46;
+const ESPACO_BUSSOLAS_CELULAR = 62;
+/** Zoom máximo da pinça (no celular). */
+const ZOOM_MAXIMO = 4;
+/** Densidade das linhas de campo no celular (menos linhas, mais rápido). */
+const DENSIDADE_LINHAS_CELULAR = 0.6;
 /** Número máximo de ímãs e fontes de corrente, juntos
  *  (para não pesar em celulares simples). */
 export const MAX_IMAS = 6;
@@ -166,9 +173,33 @@ const ITENS_ADICIONAR = [
   { acao: 'abrir-materiais', tipo: 'materiais', nome: 'Materiais', rotulo: 'Materiais (abre a cena Materiais no campo magnético)' },
 ];
 
+/**
+ * Botão só de ícone do painel do objeto: o nome aparece como dica (mouse,
+ * foco ou toque longo) e vai no aria-label para os leitores de tela.
+ */
+const botaoIcone = (para, acao, icone, nome, liga = false) =>
+  `<button type="button" class="botao-painel" data-para="${para}" data-acao="${acao}"${liga ? ' aria-pressed="false"' : ''} aria-label="${nome}" data-dica="${nome}"><span aria-hidden="true">${icone}</span></button>`;
+
 /** Botão de ligar/desligar dentro de um menu (aparece com uma caixinha ✓). */
 const opcao = (acao, texto) =>
   `<button type="button" class="opcao-menu" data-acao="${acao}" aria-pressed="false"><span class="caixinha" aria-hidden="true"></span>${texto}</button>`;
+
+/** Guarda uma preferência pequena no aparelho (sem falhar se não der). */
+function guardarLocal(chave, valor) {
+  try {
+    localStorage.setItem(chave, valor);
+  } catch {
+    // sem armazenamento
+  }
+}
+
+function lerLocal(chave) {
+  try {
+    return localStorage.getItem(chave);
+  } catch {
+    return null;
+  }
+}
 
 export function montarCampoMagnetico(raiz) {
   raiz.innerHTML = `
@@ -185,12 +216,15 @@ export function montarCampoMagnetico(raiz) {
         </div>
       </header>
       <p class="dica">
-        Toque num objeto para ver os controles e arraste para mover. A
-        <strong>bolinha</strong> gira; o <strong>gaussímetro</strong> mede o campo na ponta da sonda.
+        <span class="so-computador">Toque num objeto para ver os controles e arraste para mover. A
+        <strong>bolinha</strong> gira; o <strong>gaussímetro</strong> mede o campo na ponta da sonda.</span>
+        <span class="so-celular">Toque num objeto para ver os controles; arraste para mover. Dois dedos: <strong>pinça</strong> dá zoom; <strong>girar</strong> sobre um ímã o gira.</span>
+        <button type="button" class="fechar fechar-dica" data-acao="fechar-dica" aria-label="Fechar a dica">✕</button>
       </p>
       <div class="area-canvas">
         <canvas class="canvas-principal" tabindex="0"
           aria-label="Área da simulação com ímãs, correntes, bússolas e gaussímetros que medem o campo magnético. Com o teclado: setas movem o objeto selecionado, Q e E giram, Delete remove."></canvas>
+        <button type="button" class="botao-zoom" data-acao="zoom-normal" hidden aria-label="Tirar o zoom (voltar ao tamanho normal)" title="Tirar o zoom">⤢ 1×</button>
         <div class="barra-mesa" role="group" aria-label="Interação entre ímãs">
           <button type="button" class="botao pequeno" data-acao="interacao" aria-pressed="true" title="Os ímãs se empurram, se puxam e giram uns aos outros, como sobre uma mesa lisa">🧲<span class="longo"> Interação entre ímãs:</span> <span data-saida="interacao">ligada</span></button>
           <button type="button" class="botao pequeno secundario" data-acao="pausar" aria-pressed="false"><span data-saida="pausar">⏸<span class="longo"> Pausar</span></span></button>
@@ -201,61 +235,60 @@ export function montarCampoMagnetico(raiz) {
         </div>
         <div class="painel-ima" hidden role="group" aria-labelledby="nome-ima">
           <div class="painel-topo">
+            <span class="pegador" aria-hidden="true">⠿</span>
             <strong id="nome-ima">Ímã</strong>
-            <div class="painel-botoes">
-              <button type="button" class="botao pequeno" data-para="girar" data-acao="girar-esq" aria-label="Girar para a esquerda">↺</button>
-              <button type="button" class="botao pequeno" data-para="girar" data-acao="girar-dir" aria-label="Girar para a direita">↻</button>
-              <button type="button" class="botao pequeno" data-para="corrente" data-acao="inverter" aria-label="Inverter o sentido da corrente">⇄<span class="longo"> Inverter</span></button>
-              <button type="button" class="botao pequeno perigo" data-acao="remover" aria-label="Remover"><span class="longo">Remover</span><span class="curto" aria-hidden="true">🗑</span></button>
-              <button type="button" class="fechar" data-acao="desselecionar" aria-label="Fechar os controles">✕</button>
+            <button type="button" class="botao-painel sem-borda recolher" data-acao="recolher-painel" aria-expanded="true" aria-label="Recolher os controles" data-dica="Recolher os controles">▾</button>
+            <button type="button" class="botao-painel sem-borda" data-acao="desselecionar" aria-label="Fechar os controles" data-dica="Fechar (Esc)">✕</button>
+          </div>
+          <div class="painel-corpo">
+            <div class="painel-icones" role="toolbar" aria-label="Ações do objeto selecionado">
+              ${botaoIcone('girar', 'girar-esq', '↺', 'Girar para a esquerda (Q)')}
+              ${botaoIcone('girar', 'girar-dir', '↻', 'Girar para a direita (E)')}
+              ${botaoIcone('corrente', 'inverter', '⇄', 'Inverter o sentido da corrente')}
+              <span class="grupo-icones" data-para="quebrar" role="group" aria-label="Quebrar o ímã">
+                ${Object.entries(CORTES)
+                  .map(([corte, c]) => `<button type="button" class="botao-painel botao-corte" data-acao="quebrar" data-corte="${corte}" aria-label="${c.rotulo}" data-dica="${c.rotulo}"><canvas class="icone-corte" aria-hidden="true"></canvas></button>`)
+                  .join('')}
+              </span>
+              ${botaoIcone('quebrar', 'fixar', '📌', 'Fixar: segura o ímã no lugar enquanto os outros se movem', true)}
+              ${botaoIcone('juntar', 'juntar', '🧲', 'Juntar os pedaços')}
+              ${botaoIcone('quebrar', 'ver-dentro', '🔍', 'Ver por dentro (domínios magnéticos)', true)}
+              <span class="grupo-icones" data-para="gaussimetro" role="group" aria-label="Unidade do mostrador">
+                ${Object.entries(UNIDADES)
+                  .map(([u, d]) => `<button type="button" class="botao-painel texto" data-acao="unidade" data-unidade="${u}" aria-pressed="false" aria-label="Unidade: ${d.nome}" data-dica="Unidade: ${d.nome}">${d.simbolo}</button>`)
+                  .join('')}
+              </span>
+              <span class="grupo-icones" data-para="gaussimetro" role="group" aria-label="Eixos do visor">
+                <span class="rotulo-grupo" aria-hidden="true">Eixos</span>
+                ${Object.entries(EIXOS_VISOR)
+                  .map(([e, d]) => `<button type="button" class="botao-painel texto" data-acao="eixos" data-eixos="${e}" aria-pressed="false" aria-label="Eixos ${d.nome}: ${d.descricao}" data-dica="Eixos ${d.nome}: ${d.descricao}">${e === 'tela' ? 'Tela' : 'Sonda'}</button>`)
+                  .join('')}
+              </span>
+              ${botaoIcone('gaussimetro', 'vetores', '➚', 'Diagrama de vetores na ponta da sonda', true)}
+              ${botaoIcone('gaussimetro', 'calculo', '🧮', 'Como é calculado?')}
+              ${botaoIcone('gaussimetro', 'info-gaussimetro', 'ⓘ', 'Mais informações sobre o gaussímetro')}
+              <button type="button" class="botao-painel perigo-painel" data-acao="remover" aria-label="Remover (Delete)" data-dica="Remover (Delete)">🗑</button>
             </div>
+            <label class="controle-deslizante" data-para="ima">
+              <span>Força</span>
+              <input type="range" min="0.1" max="3" step="0.05" value="1" data-acao="forca-ima">
+              <output data-saida="forca-ima">1,0 A·m²</output>
+            </label>
+            <label class="controle-deslizante" data-para="corrente">
+              <span>Corrente</span>
+              <input type="range" min="${CORRENTE.min}" max="${CORRENTE.max}" step="${CORRENTE.passo}" value="${CORRENTE.padrao}" data-acao="corrente">
+              <output data-saida="corrente">5,0 A</output>
+            </label>
+            <label class="controle-deslizante" data-para="voltas">
+              <span>Voltas</span>
+              <input type="range" min="1" max="20" step="1" value="5" data-acao="voltas">
+              <output data-saida="voltas">5</output>
+            </label>
+            <p class="nota-painel" data-para="solenoide" data-saida="por-metro"></p>
+            <p class="nota-painel" data-para="gaussimetro" data-saida="nota-eixos"></p>
           </div>
-          <label class="controle-deslizante" data-para="ima">
-            <span>Força</span>
-            <input type="range" min="0.1" max="3" step="0.05" value="1" data-acao="forca-ima">
-            <output data-saida="forca-ima">1,0 A·m²</output>
-          </label>
-          <div class="acoes-barra cortes" data-para="quebrar" role="group" aria-label="Quebrar o ímã">
-            <span class="rotulo-cortes curto" aria-hidden="true">✂ Cortar:</span>
-            ${Object.entries(CORTES)
-              .map(([corte, c]) => `<button type="button" class="botao pequeno botao-corte" data-acao="quebrar" data-corte="${corte}" aria-label="${c.rotulo}"><canvas class="icone-corte" aria-hidden="true"></canvas><span class="longo">${c.rotulo}</span><span class="curto" aria-hidden="true">${c.curto}</span></button>`)
-              .join('')}
-          </div>
-          <div class="acoes-barra" data-para="quebrar">
-            <button type="button" class="botao pequeno secundario" data-acao="fixar" aria-pressed="false" title="Segura o ímã no lugar enquanto os outros se movem">📌<span> Fixar</span></button>
-            <button type="button" class="botao pequeno" data-para="juntar" data-acao="juntar">🧲<span> Juntar</span></button>
-            <button type="button" class="botao pequeno secundario" data-acao="ver-dentro" aria-pressed="false">🔍<span> Ver por dentro</span></button>
-          </div>
-          <label class="controle-deslizante" data-para="corrente">
-            <span>Corrente</span>
-            <input type="range" min="${CORRENTE.min}" max="${CORRENTE.max}" step="${CORRENTE.passo}" value="${CORRENTE.padrao}" data-acao="corrente">
-            <output data-saida="corrente">5,0 A</output>
-          </label>
-          <label class="controle-deslizante" data-para="voltas">
-            <span>Voltas</span>
-            <input type="range" min="1" max="20" step="1" value="5" data-acao="voltas">
-            <output data-saida="voltas">5</output>
-          </label>
-          <p class="nota-painel" data-para="solenoide" data-saida="por-metro"></p>
-          <div class="seletor-unidade" data-para="gaussimetro" role="group" aria-label="Unidade do mostrador">
-            <span>Unidade</span>
-            ${Object.entries(UNIDADES)
-              .map(([u, d]) => `<button type="button" class="botao pequeno" data-acao="unidade" data-unidade="${u}" aria-pressed="false" title="${d.nome}">${d.simbolo}</button>`)
-              .join('')}
-            <button type="button" class="botao pequeno secundario" data-acao="info-gaussimetro" aria-label="Mais informações sobre o gaussímetro">ⓘ<span class="longo"> Mais informações</span></button>
-          </div>
-          <div class="acoes-barra" data-para="gaussimetro">
-            <button type="button" class="botao pequeno" data-acao="calculo">🧮<span> Como é calculado?</span></button>
-            <button type="button" class="botao pequeno secundario" data-acao="vetores" aria-pressed="false" title="Diagrama de vetores na ponta da sonda">➚<span> Vetores</span></button>
-          </div>
-          <div class="seletor-unidade" data-para="gaussimetro" role="group" aria-label="Eixos do visor">
-            <span>Eixos</span>
-            ${Object.entries(EIXOS_VISOR)
-              .map(([e, d]) => `<button type="button" class="botao pequeno" data-acao="eixos" data-eixos="${e}" aria-pressed="false" title="${d.descricao}">${d.nome}</button>`)
-              .join('')}
-          </div>
-          <p class="nota-painel" data-para="gaussimetro" data-saida="nota-eixos"></p>
         </div>
+        <div class="dica-icone" role="tooltip" hidden></div>
         <div class="painel-grafico" hidden role="region" aria-label="Gráfico das medidas do gaussímetro">
           <div class="grafico-topo">
             <div class="grafico-abas" role="tablist" aria-label="Tipo de gráfico">
@@ -266,6 +299,7 @@ export function montarCampoMagnetico(raiz) {
               <button type="button" class="botao pequeno secundario" data-acao="gravar" aria-label="Pausar a gravação">⏸</button>
               <button type="button" class="botao pequeno secundario" data-acao="zerar">Zerar</button>
               <button type="button" class="botao pequeno" data-acao="log" aria-pressed="false" title="Escala log × log">log</button>
+              <button type="button" class="botao pequeno secundario botao-tela-cheia" data-acao="tela-cheia-grafico" aria-pressed="false" aria-label="Abrir o gráfico em tela cheia">⛶</button>
               <button type="button" class="fechar" data-acao="fechar-grafico" aria-label="Fechar o gráfico">✕</button>
             </div>
           </div>
@@ -396,6 +430,9 @@ export function montarCampoMagnetico(raiz) {
   const notaEixos = $('[data-saida="nota-eixos"]');
   const barraMesa = $('.barra-mesa');
   const textoInfo = $('.janela-info .texto-info');
+  const botaoZoom = $('[data-acao="zoom-normal"]');
+  const dica = $('.dica');
+  const botaoTelaCheia = $('[data-acao="tela-cheia-grafico"]');
   let grafico = null; // painel do gráfico (criado mais abaixo)
 
   // ---- Estado (posições em metros, origem no centro do canvas) ----
@@ -427,7 +464,13 @@ export function montarCampoMagnetico(raiz) {
 
   let largura = 0; // pixels CSS
   let altura = 0;
-  let escala = 1; // pixels por metro
+  let escala = 1; // pixels por metro (com o zoom)
+  let escalaBase = 1; // pixels por metro sem zoom: o mundo é o que cabe na tela assim
+  let zoom = 1; // zoom da pinça (1 = sem zoom)
+  let centroVista = { x: 0, y: 0 }; // ponto do mundo no centro da tela (m)
+  const toques = new Map(); // dedos na tela: pointerId → posição (px)
+  let gesto = null; // gesto de dois dedos: zoom ou girar um ímã
+  const ritmo = criarRitmo(); // em celulares lentos, desenha a ~30 quadros/s
   let desenhoPendente = false;
   let arrasto = null;
   let fontes = null; // dipolos + campo uniforme (cache)
@@ -458,13 +501,27 @@ export function montarCampoMagnetico(raiz) {
   const reduzirMovimento = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   // ---- Conversões de coordenadas ----
-  const paraTela = (x, y) => ({ x: largura / 2 + x * escala, y: altura / 2 + y * escala });
-  const paraMundoTela = (px, py) => ({ x: (px - largura / 2) / escala, y: (py - altura / 2) / escala });
+  const paraTela = (x, y) => ({
+    x: largura / 2 + (x - centroVista.x) * escala,
+    y: altura / 2 + (y - centroVista.y) * escala,
+  });
+  const paraMundoTela = (px, py) => ({
+    x: centroVista.x + (px - largura / 2) / escala,
+    y: centroVista.y + (py - altura / 2) / escala,
+  });
+  /** Parte do mundo que aparece na tela agora (com o zoom). */
   const vista = () => ({
-    x0: -largura / 2 / escala,
-    x1: largura / 2 / escala,
-    y0: -altura / 2 / escala,
-    y1: altura / 2 / escala,
+    x0: centroVista.x - largura / 2 / escala,
+    x1: centroVista.x + largura / 2 / escala,
+    y0: centroVista.y - altura / 2 / escala,
+    y1: centroVista.y + altura / 2 / escala,
+  });
+  /** O mundo inteiro: a tela sem zoom (os objetos ficam sempre dentro dela). */
+  const vistaBase = () => ({
+    x0: -largura / 2 / escalaBase,
+    x1: largura / 2 / escalaBase,
+    y0: -altura / 2 / escalaBase,
+    y1: altura / 2 / escalaBase,
   });
 
   /** Objeto selecionado de um tipo (ou null). */
@@ -566,9 +623,13 @@ export function montarCampoMagnetico(raiz) {
   }
 
   /** Caixa do mostrador na tela (px): canto de cima à esquerda e tamanho. */
+  /** No celular, o mostrador é menor (só o visor) e pode ser recolhido. */
+  const modoMostrador = (g) => (noCelular() ? (g.recolhido ? 'recolhido' : 'compacto') : 'completo');
+  const tamanhoMostrador = (g) => tamanhoDoMostrador(modoMostrador(g));
+
   function caixaMostrador(g) {
     const c = paraTela(g.mx, g.my);
-    const { largura: w, altura: h } = MOSTRADOR_PX;
+    const { largura: w, altura: h } = tamanhoMostrador(g);
     return { x: c.x - w / 2, y: c.y - h / 2, w, h };
   }
 
@@ -604,7 +665,7 @@ export function montarCampoMagnetico(raiz) {
 
   /** Põe o mostrador num lugar livre perto do fim do cabo da sonda. */
   function posicionarMostrador(g) {
-    const { largura: w, altura: h } = MOSTRADOR_PX;
+    const { largura: w, altura: h } = tamanhoMostrador(g);
     const e = fimDoCabo(g);
     const d = direcaoPonta(g);
     const atras = { x: -d.x, y: -d.y };
@@ -642,14 +703,16 @@ export function montarCampoMagnetico(raiz) {
   /** Mantém o mostrador inteiro dentro da tela. */
   function limitarMostrador(g) {
     if (g.mx === undefined) return;
-    const mx = Math.max(0, largura / 2 - MOSTRADOR_PX.largura / 2 - 2) / escala;
-    const my = Math.max(0, altura / 2 - MOSTRADOR_PX.altura / 2 - 2) / escala;
+    // dentro do mundo (a tela sem zoom); o tamanho em px não muda com o zoom
+    const t = tamanhoMostrador(g);
+    const mx = Math.max(0, largura / 2 / escalaBase - (t.largura / 2 + 2) / escala);
+    const my = Math.max(0, altura / 2 / escalaBase - (t.altura / 2 + 2) / escala);
     g.mx = Math.max(-mx, Math.min(mx, g.mx));
     g.my = Math.max(-my, Math.min(my, g.my));
   }
 
   // ---- Régua ----
-  const comprimentoCm = () => comprimentoRegua(Math.min(largura, altura) / escala);
+  const comprimentoCm = () => comprimentoRegua(Math.min(largura, altura) / escalaBase);
 
   /** Coordenadas (px) de um ponto da tela no referencial da régua. */
   function localRegua(px, py) {
@@ -682,8 +745,8 @@ export function montarCampoMagnetico(raiz) {
 
   /** Mantém os objetos dentro da área visível. */
   function limitarPosicoes() {
-    const mx = largura / 2 / escala;
-    const my = altura / 2 / escala;
+    const mx = largura / 2 / escalaBase;
+    const my = altura / 2 / escalaBase;
     const pontos = [...estado.imas, ...estado.gaussimetros, estado.regua];
     if (estado.linhaMedida) pontos.push(estado.linhaMedida.a, estado.linhaMedida.b);
     for (const obj of pontos) {
@@ -691,7 +754,7 @@ export function montarCampoMagnetico(raiz) {
       obj.y = Math.max(-my, Math.min(my, obj.y));
     }
     // a bússola avulsa fica inteira à vista
-    const r = RAIO_BUSSOLA / escala;
+    const r = RAIO_BUSSOLA / escalaBase;
     for (const b of estado.bussolas) {
       b.x = Math.max(-mx + r, Math.min(mx - r, b.x));
       b.y = Math.max(-my + r, Math.min(my - r, b.y));
@@ -712,6 +775,7 @@ export function montarCampoMagnetico(raiz) {
 
   function desenhar() {
     if (desmontado) return;
+    const t0 = performance.now();
     if (!camadaValida) {
       desenharCamadaFixa();
       camadaValida = true;
@@ -723,7 +787,9 @@ export function montarCampoMagnetico(raiz) {
     desenharBussolasAvulsas();
     desenharGaussimetros();
     atualizarCalculo();
+    posicionarPainel();
     atualizarForcas();
+    ritmo.medir(performance.now() - t0);
     if (!animando && estado.bussolas.some((b) => !emRepouso(b, campoEm(b.x, b.y)))) {
       iniciarAnimacao();
     }
@@ -745,10 +811,12 @@ export function montarCampoMagnetico(raiz) {
     ctx.fillRect(0, 0, largura, altura);
 
     if (estado.mostrarLinhas) {
-      const adiar = (arrasto?.mudaCampo || transicao || mesaRodando) && tempoLinhas > TEMPO_MAX_LINHAS;
+      const adiar = (arrasto?.mudaCampo || gesto || transicao || mesaRodando) && tempoLinhas > TEMPO_MAX_LINHAS;
       if (!linhas && !adiar) {
         const t0 = performance.now();
-        linhas = calcularLinhas(estado.imas, montarFontes(estado.imas, terraAtual(), true), vista(), escala);
+        // no celular, menos linhas (e menos ainda se a animação estiver pesada)
+        const densidade = noCelular() ? DENSIDADE_LINHAS_CELULAR * (ritmo.economia ? 0.75 : 1) : 1;
+        linhas = calcularLinhas(estado.imas, montarFontes(estado.imas, terraAtual(), true), vista(), escala, { densidade });
         tempoLinhas = performance.now() - t0;
       }
       if (linhas) desenharLinhas(ctx, linhas.map((l) => l.map((p) => paraTela(p.x, p.y))));
@@ -846,6 +914,7 @@ export function montarCampoMagnetico(raiz) {
       const k = caixaMostrador(g);
       const aviso = fonte ? (ehCorrente(fonte.tipo) ? 'dentro do fio' : 'dentro do ímã') : '';
       desenharMostrador(ctx, k.x, k.y, {
+        modo: modoMostrador(g),
         titulo,
         unidade: g.unidade,
         eixos: g.eixos,
@@ -872,6 +941,10 @@ export function montarCampoMagnetico(raiz) {
 
   function quadroAnimacao(agora) {
     if (desmontado) return;
+    if (!ritmo.deveDesenhar(agora)) {
+      requestAnimationFrame(quadroAnimacao); // celular lento: pula este quadro
+      return;
+    }
     // limita o passo, por exemplo ao voltar de outra aba do navegador
     const dt = Math.min(0.05, Math.max(0, (agora - ultimoQuadro) / 1000));
     ultimoQuadro = agora;
@@ -895,16 +968,17 @@ export function montarCampoMagnetico(raiz) {
   }
 
   function desenharBussolas() {
-    const colunas = Math.floor(largura / ESPACO_BUSSOLAS);
-    const filas = Math.floor(altura / ESPACO_BUSSOLAS);
-    const x0 = (largura - (colunas - 1) * ESPACO_BUSSOLAS) / 2;
-    const y0 = (altura - (filas - 1) * ESPACO_BUSSOLAS) / 2;
-    const raio = ESPACO_BUSSOLAS * 0.36;
+    const espaco = noCelular() ? ESPACO_BUSSOLAS_CELULAR : ESPACO_BUSSOLAS;
+    const colunas = Math.floor(largura / espaco);
+    const filas = Math.floor(altura / espaco);
+    const x0 = (largura - (colunas - 1) * espaco) / 2;
+    const y0 = (altura - (filas - 1) * espaco) / 2;
+    const raio = espaco * 0.36;
     const folga = raio / escala;
     for (let i = 0; i < colunas; i++) {
       for (let j = 0; j < filas; j++) {
-        const px = x0 + i * ESPACO_BUSSOLAS;
-        const py = y0 + j * ESPACO_BUSSOLAS;
+        const px = x0 + i * espaco;
+        const py = y0 + j * espaco;
         const p = paraMundoTela(px, py);
         if (dentroDeAlgumIma(p.x, p.y, folga)) continue;
         const b = campoEm(p.x, p.y);
@@ -930,7 +1004,9 @@ export function montarCampoMagnetico(raiz) {
     camadaFixa.height = canvas.height;
     ctxFixo.setTransform(dpr, 0, 0, dpr, 0, 0);
     camadaValida = false;
-    escala = Math.min(largura, altura) / LARGURA_VISIVEL;
+    escalaBase = Math.min(largura, altura) / LARGURA_VISIVEL;
+    escala = escalaBase * zoom;
+    centroVista = limitarCentro(centroVista, zoom, escalaBase, largura, altura);
     limitarPosicoes();
     campoMudou();
     desenhar();
@@ -947,7 +1023,7 @@ export function montarCampoMagnetico(raiz) {
     const topo = v.y0 + (altura > 320 ? 100 : 0) / escala;
     // e a de baixo, se o gráfico estiver aberto
     const baixo = v.y1 - (grafico?.visivel ? painelGrafico.offsetHeight : 0) / escala;
-    const raioMostrador = Math.hypot(MOSTRADOR_PX.largura, MOSTRADOR_PX.altura) / 2 / escala;
+    const raioMostrador = Math.hypot(MOSTRADOR_PX.largura, MOSTRADOR_PX.altura) / 2 / escala; // (o maior tamanho)
     let melhor = { x: 0, y: 0 };
     let maiorFolga = -Infinity;
     for (let k = 0; k < 400; k++) {
@@ -1034,6 +1110,7 @@ export function montarCampoMagnetico(raiz) {
   /** Seleciona um objeto ({ tipo, id }) ou nada (null). */
   function selecionar(selecao) {
     estado.selecao = selecao;
+    painelMudouDeObjeto(selecao);
     const ima = selecionado();
     const bussola = bussolaSelecionada();
     const gaussimetro = gaussimetroSelecionado();
@@ -1080,6 +1157,7 @@ export function montarCampoMagnetico(raiz) {
       nomeIma.textContent = nomeGaussimetro(gaussimetro);
       marcarUnidade(gaussimetro);
     }
+    posicionarPainel();
   }
 
   /** Textos dos controles de uma fonte de corrente. */
@@ -1110,7 +1188,9 @@ export function montarCampoMagnetico(raiz) {
       if (botao.hidden) continue;
       const { pode, motivo } = podeCortar(ima, corte, estado.imas.length);
       botao.disabled = !pode || !!transicao;
-      botao.title = motivo || CORTES[corte].rotulo;
+      const nome = motivo ? `${CORTES[corte].rotulo} (${motivo})` : CORTES[corte].rotulo;
+      botao.dataset.dica = nome;
+      botao.setAttribute('aria-label', nome);
       desenharIconeDoCorte(botao.querySelector('canvas'), ima, corte);
     }
   }
@@ -1122,17 +1202,320 @@ export function montarCampoMagnetico(raiz) {
     pedirDesenho();
   }
 
-  /** Aviso sobre o ímã (embaixo da tela, acima do gráfico se aberto). */
+  /**
+   * Aviso sobre o ímã (embaixo da tela, acima do gráfico e, no celular, da
+   * faixa de controles). Fecha sozinho depois de alguns segundos (mais
+   * tempo para textos longos; o relógio para enquanto o mouse está em
+   * cima) ou ao tocar fora dele.
+   */
+  let tempoAviso = 0;
   function mostrarAviso(texto, tipo) {
     textoAvisoIma.textContent = texto;
     avisoIma.dataset.tipo = tipo;
-    avisoIma.style.bottom = grafico.visivel ? `${painelGrafico.offsetHeight + 16}px` : '';
     avisoIma.hidden = false;
+    posicionarAviso();
+    agendarFimDoAviso(Math.min(12000, 4000 + 30 * texto.length));
+  }
+
+  function posicionarAviso() {
+    if (avisoIma.hidden) return;
+    let base = grafico?.visivel ? painelGrafico.offsetHeight + 8 : 0;
+    if (noCelular() && !painelIma.hidden) base = painelIma.offsetTop > 0 ? altura - painelIma.offsetTop : base;
+    avisoIma.style.bottom = base ? `${base + 8}px` : '';
+  }
+
+  function agendarFimDoAviso(ms) {
+    clearTimeout(tempoAviso);
+    tempoAviso = setTimeout(esconderAviso, ms);
   }
 
   function esconderAviso() {
+    clearTimeout(tempoAviso);
     avisoIma.hidden = true;
   }
+
+  avisoIma.addEventListener('pointerenter', () => clearTimeout(tempoAviso));
+  avisoIma.addEventListener('pointerleave', () => !avisoIma.hidden && agendarFimDoAviso(3000));
+  avisoIma.addEventListener('focusin', () => clearTimeout(tempoAviso));
+
+  // ---- Painel do objeto selecionado: compacto, perto do objeto ----
+  // celular em pé ou deitado (as mesmas consultas do CSS)
+  const noCelular = ehCelular;
+  const painelTopo = $('.painel-topo');
+  const botaoRecolher = $('[data-acao="recolher-painel"]');
+  const dicaIcone = $('.dica-icone');
+  let painelManual = null; // { x, y } (px): onde o usuário pôs o painel arrastando
+  let arrastoPainel = null;
+  let ladoPainel = 'acima';
+  let selecaoDoPainel = '';
+  let ultimaPosicaoPainel = '';
+
+  const limitar = (v, a, b) => Math.min(Math.max(v, a), Math.max(a, b));
+  const sobreposicao = (a, b) =>
+    Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+
+  /** Pontos (px) do contorno de um ímã ou de uma fonte de corrente. */
+  function contornoNaTela(obj) {
+    let local;
+    if (obj.tipo === 'fio') {
+      const r = Math.max(FIO.raio, 8 / escala);
+      local = [{ x: -r, y: -r }, { x: r, y: r }];
+    } else if (obj.tipo === 'espira') {
+      const a = ESPIRA.raio + ESPIRA.raioFio;
+      const b = ESPIRA.raioFio;
+      local = [{ x: -b, y: -a }, { x: b, y: -a }, { x: b, y: a }, { x: -b, y: a }];
+    } else if (obj.tipo === 'solenoide') {
+      const a = SOLENOIDE.comprimento / 2;
+      const b = SOLENOIDE.raio + SOLENOIDE.espessura / 2;
+      local = [{ x: -a, y: -b }, { x: a, y: -b }, { x: a, y: b }, { x: -a, y: b }];
+    } else {
+      local = contornoLocal(obj, 0);
+    }
+    const c = Math.cos(obj.angulo ?? 0);
+    const s = Math.sin(obj.angulo ?? 0);
+    return local.map((p) => paraTela(obj.x + p.x * c - p.y * s, obj.y + p.x * s + p.y * c));
+  }
+
+  /** Caixa (px) do objeto selecionado, com suas alças: o painel não a cobre. */
+  function caixaDoSelecionado() {
+    const c = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    const incluir = (x, y, r = 0) => {
+      c.x0 = Math.min(c.x0, x - r);
+      c.y0 = Math.min(c.y0, y - r);
+      c.x1 = Math.max(c.x1, x + r);
+      c.y1 = Math.max(c.y1, y + r);
+    };
+    const ima = selecionado();
+    const bussola = bussolaSelecionada();
+    const g = gaussimetroSelecionado();
+    if (ima) {
+      // o contorno de verdade (girado), não o círculo que envolve o objeto
+      for (const p of contornoNaTela(ima)) incluir(p.x, p.y, 6);
+      if (podeGirar(ima)) {
+        const a = alcaIma(ima);
+        incluir(a.x, a.y, 14);
+      }
+    } else if (bussola) {
+      const q = paraTela(bussola.x, bussola.y);
+      incluir(q.x, q.y, RAIO_BUSSOLA + 6);
+    } else if (g) {
+      const a = paraTela(g.x, g.y);
+      incluir(a.x, a.y, 12);
+      const e = fimDoCabo(g);
+      incluir(e.x, e.y, 10);
+      if (g.mx !== undefined) {
+        const k = caixaMostrador(g);
+        incluir(k.x, k.y, 6);
+        incluir(k.x + k.w, k.y + k.h, 6);
+      }
+    }
+    return Number.isFinite(c.x0 + c.x1 + c.y0 + c.y1) ? c : null;
+  }
+
+  /**
+   * No computador, o painel fica logo acima (ou abaixo, ou ao lado) do
+   * objeto, sem cobri-lo, ou onde o usuário o arrastou. No celular, é uma
+   * faixa na parte de baixo da tela (só o CSS).
+   */
+  function posicionarPainel() {
+    if (painelIma.hidden) return;
+    if (noCelular()) {
+      painelIma.classList.remove('afastado');
+      painelIma.style.left = '';
+      painelIma.style.top = '';
+      painelIma.style.bottom = grafico?.visivel ? `${painelGrafico.offsetHeight + 8}px` : '';
+      ultimaPosicaoPainel = '';
+      posicionarAviso();
+      return;
+    }
+    painelIma.style.bottom = '';
+    const w = painelIma.offsetWidth;
+    const h = painelIma.offsetHeight;
+    const m = 4;
+    const encaixar = (x, y) => ({ x: limitar(x, m, largura - w - m), y: limitar(y, m, altura - h - m) });
+    const obj = caixaDoSelecionado();
+    let pos;
+    if (painelManual) {
+      pos = encaixar(painelManual.x, painelManual.y);
+    } else if (obj) {
+      const cx = (obj.x0 + obj.x1) / 2;
+      const cy = (obj.y0 + obj.y1) / 2;
+      const folga = 8;
+      const candidatos = {
+        acima: [cx - w / 2, obj.y0 - folga - h],
+        abaixo: [cx - w / 2, obj.y1 + folga],
+        direita: [obj.x1 + folga, cy - h / 2],
+        esquerda: [obj.x0 - folga - w, cy - h / 2],
+      };
+      // a barra de botões da mesa (no canto de cima) também fica livre
+      const mesa = {
+        x0: barraMesa.offsetLeft,
+        y0: barraMesa.offsetTop,
+        x1: barraMesa.offsetLeft + barraMesa.offsetWidth,
+        y1: barraMesa.offsetTop + barraMesa.offsetHeight,
+      };
+      const lados = [ladoPainel, ...Object.keys(candidatos).filter((l) => l !== ladoPainel)];
+      let melhor = null;
+      for (const lado of lados) {
+        const p = encaixar(...candidatos[lado]);
+        const r = { x0: p.x, y0: p.y, x1: p.x + w, y1: p.y + h };
+        const custo = 10 * sobreposicao(r, obj) + sobreposicao(r, mesa);
+        if (!melhor || custo < melhor.custo) melhor = { lado, p, custo };
+        if (custo === 0) break; // o lado de antes continua bom: não pula de lado
+      }
+      ladoPainel = melhor.lado;
+      pos = melhor.p;
+    } else {
+      pos = encaixar(m, m);
+    }
+    const x = Math.round(pos.x);
+    const y = Math.round(pos.y);
+    if (`${x},${y}` !== ultimaPosicaoPainel) {
+      painelIma.style.left = `${x}px`;
+      painelIma.style.top = `${y}px`;
+      ultimaPosicaoPainel = `${x},${y}`;
+    }
+    // arrastando o objeto por baixo do painel: o painel fica quase transparente
+    const r = { x0: x, y0: y, x1: x + w, y1: y + h };
+    painelIma.classList.toggle('afastado', !!arrasto && !!obj && sobreposicao(r, obj) > 0);
+  }
+
+  /** Chamado ao mudar a seleção. */
+  function painelMudouDeObjeto(selecao) {
+    esconderDica();
+    const chave = selecao ? `${selecao.tipo}:${selecao.id}` : '';
+    if (chave === selecaoDoPainel) return;
+    selecaoDoPainel = chave;
+    ladoPainel = 'acima';
+    if (!selecao) painelManual = null; // fechou: da próxima vez, volta para perto do objeto
+  }
+
+  // arrastar o painel pela barra de título (no computador)
+  painelTopo.addEventListener('pointerdown', (ev) => {
+    if (noCelular() || ev.button > 0 || ev.target.closest('button')) return;
+    const p = painelIma.getBoundingClientRect();
+    arrastoPainel = { id: ev.pointerId, dx: ev.clientX - p.left, dy: ev.clientY - p.top };
+    painelTopo.setPointerCapture(ev.pointerId);
+    painelIma.classList.add('movendo');
+    ev.preventDefault();
+  });
+  painelTopo.addEventListener('pointermove', (ev) => {
+    if (!arrastoPainel || ev.pointerId !== arrastoPainel.id) return;
+    const a = canvas.getBoundingClientRect();
+    painelManual = { x: ev.clientX - a.left - arrastoPainel.dx, y: ev.clientY - a.top - arrastoPainel.dy };
+    posicionarPainel();
+  });
+  const soltarPainel = (ev) => {
+    if (!arrastoPainel || ev.pointerId !== arrastoPainel.id) return;
+    arrastoPainel = null;
+    painelIma.classList.remove('movendo');
+  };
+  painelTopo.addEventListener('pointerup', soltarPainel);
+  painelTopo.addEventListener('pointercancel', soltarPainel);
+
+  // no celular, a faixa de controles pode ser recolhida
+  function recolherPainel(recolher) {
+    painelIma.classList.toggle('recolhido', recolher);
+    botaoRecolher.setAttribute('aria-expanded', String(!recolher));
+    const nome = recolher ? 'Mostrar os controles' : 'Recolher os controles';
+    botaoRecolher.setAttribute('aria-label', nome);
+    botaoRecolher.dataset.dica = nome;
+    botaoRecolher.textContent = recolher ? '▴' : '▾';
+    posicionarPainel();
+  }
+
+  // ---- Dicas dos ícones: mouse em cima, foco pelo teclado ou toque longo ----
+  let tempoDica = 0;
+  let toqueLongo = null;
+  let cliqueSuprimido = false;
+  let botaoDaDica = null;
+
+  /** O botão com dica sob o ponteiro (botões desativados não recebem eventos). */
+  function botaoSob(ev) {
+    const direto = ev.target.closest?.('[data-dica]');
+    if (direto && painelIma.contains(direto)) return direto;
+    for (const b of painelIma.querySelectorAll('[data-dica]')) {
+      const r = b.getBoundingClientRect();
+      if (r.width && ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) return b;
+    }
+    return null;
+  }
+
+  function mostrarDica(botao) {
+    clearTimeout(tempoDica);
+    botaoDaDica = botao;
+    dicaIcone.textContent = botao.dataset.dica;
+    dicaIcone.hidden = false;
+    const a = canvas.getBoundingClientRect();
+    const r = botao.getBoundingClientRect();
+    const w = dicaIcone.offsetWidth;
+    const h = dicaIcone.offsetHeight;
+    const x = limitar(r.left + r.width / 2 - a.left - w / 2, 4, a.width - w - 4);
+    let y = r.top - a.top - h - 6;
+    if (y < 4) y = r.bottom - a.top + 6;
+    dicaIcone.style.left = `${Math.round(x)}px`;
+    dicaIcone.style.top = `${Math.round(y)}px`;
+  }
+
+  function esconderDica() {
+    clearTimeout(tempoDica);
+    botaoDaDica = null;
+    dicaIcone.hidden = true;
+  }
+
+  painelIma.addEventListener('pointermove', (ev) => {
+    if (ev.pointerType !== 'mouse' || arrastoPainel) return;
+    const b = botaoSob(ev);
+    if (b === botaoDaDica) return;
+    esconderDica();
+    if (!b) return;
+    botaoDaDica = b;
+    tempoDica = setTimeout(() => mostrarDica(b), 350);
+  });
+  painelIma.addEventListener('pointerleave', (ev) => ev.pointerType === 'mouse' && esconderDica());
+  painelIma.addEventListener('focusin', (ev) => {
+    if (ev.target.matches?.('[data-dica]:focus-visible')) mostrarDica(ev.target);
+  });
+  painelIma.addEventListener('focusout', esconderDica);
+  painelIma.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType === 'mouse') {
+      esconderDica();
+      return;
+    }
+    const b = botaoSob(ev);
+    if (!b) return;
+    toqueLongo = {
+      x: ev.clientX,
+      y: ev.clientY,
+      tempo: setTimeout(() => {
+        mostrarDica(b);
+        cliqueSuprimido = !b.disabled; // o toque longo só mostra o nome
+        tempoDica = setTimeout(esconderDica, 2500);
+      }, 500),
+    };
+  });
+  const fimDoToque = () => {
+    if (toqueLongo) clearTimeout(toqueLongo.tempo);
+    toqueLongo = null;
+  };
+  painelIma.addEventListener('pointermove', (ev) => {
+    if (toqueLongo && Math.hypot(ev.clientX - toqueLongo.x, ev.clientY - toqueLongo.y) > 10) fimDoToque();
+  });
+  painelIma.addEventListener('pointerup', fimDoToque);
+  painelIma.addEventListener('pointercancel', fimDoToque);
+  painelIma.addEventListener('contextmenu', (ev) => {
+    if (ev.target.closest('button')) ev.preventDefault(); // o toque longo não abre o menu do navegador
+  });
+  painelIma.addEventListener(
+    'click',
+    (ev) => {
+      if (!cliqueSuprimido) return;
+      cliqueSuprimido = false;
+      ev.preventDefault();
+      ev.stopPropagation();
+    },
+    true,
+  );
 
   /**
    * Move objetos até as posições `alvos` ({ x, y, angulo }), com uma
@@ -1251,6 +1634,11 @@ export function montarCampoMagnetico(raiz) {
       pedirDesenho();
       return;
     }
+    if (!ritmo.deveDesenhar(agora)) {
+      // celular lento: pula este quadro (o próximo passo cobre o tempo todo)
+      requestAnimationFrame(quadroMesa);
+      return;
+    }
     // limita o passo (por exemplo, ao voltar de outra aba do navegador)
     const dt = Math.min(0.05, Math.max(0, (agora - ultimoPassoMesa) / 1000)) * (estado.camaraLenta ? 0.2 : 1);
     ultimoPassoMesa = agora;
@@ -1259,7 +1647,7 @@ export function montarCampoMagnetico(raiz) {
       requestAnimationFrame(quadroMesa);
       return;
     }
-    const v = vista();
+    const v = vistaBase(); // os ímãs ficam no mundo todo, mesmo com zoom
     const r = passoMesa(estado.imas, movimento, dt, {
       presos: imasPresos(),
       campoExterno: campoDasCorrentes(),
@@ -1392,8 +1780,14 @@ export function montarCampoMagnetico(raiz) {
       const g = estado.gaussimetros[i];
       if (!sobreMostrador(g, p.x, p.y)) continue;
       const k = caixaMostrador(g);
-      const partes = partesDoMostrador(k.x, k.y);
+      const partes = partesDoMostrador(k.x, k.y, modoMostrador(g));
       const extra = alcance > 20 ? 4 : 2; // no toque, um pouco de folga
+      if (partes.recolher) {
+        // celular: o botão de recolher vale num círculo de 44 px
+        const r = partes.recolher;
+        if (Math.hypot(p.x - r.x, p.y - r.y) <= Math.max(22, r.r + extra)) return { tipo: 'recolher-mostrador', gaussimetro: g };
+        return { tipo: 'mostrador', gaussimetro: g };
+      }
       if (Math.hypot(p.x - partes.info.x, p.y - partes.info.y) <= partes.info.r + extra) {
         return { tipo: 'info', gaussimetro: g };
       }
@@ -1446,6 +1840,114 @@ export function montarCampoMagnetico(raiz) {
     return null;
   }
 
+  // ---- Gestos de dois dedos (celular): pinça = zoom; girar sobre um ímã = girar o ímã ----
+  /** Ímã que pode ser girado sob o ponto p (px), com folga para o dedo. */
+  function imaGiravelEm(p) {
+    const m = paraMundoTela(p.x, p.y);
+    for (let i = estado.imas.length - 1; i >= 0; i--) {
+      const ima = estado.imas[i];
+      if (podeGirar(ima) && sobreAFonte(ima, m.x, m.y, 24 / escala)) return ima;
+    }
+    return null;
+  }
+
+  function iniciarGesto() {
+    const [a, b] = [...toques.values()];
+    const g = geometriaDosDedos(a, b);
+    // girar: o primeiro dedo já arrastava um ímã, ou os dedos estão sobre um
+    const ima =
+      (arrasto?.tipo === 'ima' || arrasto?.tipo === 'girar-ima') && podeGirar(arrasto.ima)
+        ? arrasto.ima
+        : imaGiravelEm(a) ?? imaGiravelEm(b) ?? imaGiravelEm(g.meio);
+    canvas.classList.remove('arrastando');
+    if (ima) {
+      selecionar({ tipo: 'ima', id: ima.id });
+      gesto = { tipo: 'girar', ima, angulo0: g.angulo, anguloIma: ima.angulo };
+      // o ímã fica "na mão" (não é empurrado pelos outros) enquanto gira
+      arrasto = { tipo: 'gesto', ima, mudaCampo: true, id: null };
+    } else {
+      arrasto = null;
+      gesto = { tipo: 'zoom', distancia0: g.distancia, zoom0: zoom, pontoMundo: paraMundoTela(g.meio.x, g.meio.y) };
+    }
+  }
+
+  function moverGesto() {
+    const [a, b] = [...toques.values()];
+    const g = geometriaDosDedos(a, b);
+    if (gesto.tipo === 'girar') {
+      gesto.ima.angulo = anguloComEncaixe(gesto.anguloIma + diferencaDeAngulo(g.angulo, gesto.angulo0));
+      campoMudou();
+    } else {
+      const r = zoomDaPinca({
+        zoomInicial: gesto.zoom0,
+        distanciaInicial: gesto.distancia0,
+        distancia: g.distancia,
+        pontoMundo: gesto.pontoMundo,
+        meio: g.meio,
+        escalaBase,
+        largura,
+        altura,
+        max: ZOOM_MAXIMO,
+      });
+      mudarZoom(r.zoom, r.centro);
+    }
+    pedirDesenho();
+  }
+
+  function terminarGesto() {
+    gesto = null;
+    arrasto = null;
+    acordarMesa();
+    pedirDesenho(); // recalcula as linhas, se foram adiadas
+  }
+
+  /** Muda o zoom e o centro da vista (as linhas de campo são refeitas). */
+  function mudarZoom(novoZoom, centro = centroVista) {
+    zoom = Math.min(ZOOM_MAXIMO, Math.max(1, novoZoom));
+    escala = escalaBase * zoom;
+    centroVista = limitarCentro(centro, zoom, escalaBase, largura, altura);
+    linhas = null;
+    camadaValida = false;
+    botaoZoom.hidden = zoom < 1.01;
+    pedirDesenho();
+  }
+
+  function aoPressionarCanvas(ev) {
+    if (ev.pointerType === 'touch') {
+      if (ev.isPrimary) toques.clear(); // primeiro dedo de um toque novo (esquece dedos perdidos)
+      toques.set(ev.pointerId, posicaoPonteiro(ev));
+      if (toques.size === 2 && !ferramentaLinha && !transicao && !gesto) {
+        canvas.setPointerCapture(ev.pointerId);
+        iniciarGesto();
+        ev.preventDefault();
+        pedirDesenho();
+        return;
+      }
+      if (toques.size > 2 || gesto) return;
+    }
+    aoPressionar(ev);
+  }
+
+  function aoMoverCanvas(ev) {
+    if (ev.pointerType === 'touch' && toques.has(ev.pointerId)) {
+      toques.set(ev.pointerId, posicaoPonteiro(ev));
+      if (gesto) {
+        if (toques.size >= 2) moverGesto();
+        return;
+      }
+    }
+    aoMover(ev);
+  }
+
+  function aoSoltarCanvas(ev) {
+    toques.delete(ev.pointerId);
+    if (gesto) {
+      if (toques.size < 2) terminarGesto();
+      return;
+    }
+    aoSoltar(ev);
+  }
+
   function aoPressionar(ev) {
     fecharMenus();
     if (transicao) return; // pedaços de ímã se movendo sozinhos
@@ -1461,12 +1963,18 @@ export function montarCampoMagnetico(raiz) {
       const alvo = alvoEm(p, ev.pointerType === 'touch' ? 28 : 18);
       if (!alvo) {
         if (estado.selecao !== null) selecionar(null);
+        // no celular, tocar fora (num lugar vazio) fecha as caixas de explicação
+        if (noCelular()) fecharExplicacoes();
         return;
       }
-      if (alvo.tipo === 'info' || alvo.tipo === 'unidade' || alvo.tipo === 'eixos') {
+      if (alvo.tipo === 'info' || alvo.tipo === 'unidade' || alvo.tipo === 'eixos' || alvo.tipo === 'recolher-mostrador') {
         // botões desenhados no mostrador: agem na hora, sem arrastar
         selecionar({ tipo: 'gaussimetro', id: alvo.gaussimetro.id });
-        if (alvo.tipo === 'info') abrirInfo(TEXTO_GAUSSIMETRO);
+        if (alvo.tipo === 'recolher-mostrador') {
+          alvo.gaussimetro.recolhido = !alvo.gaussimetro.recolhido;
+          limitarMostrador(alvo.gaussimetro);
+          pedirDesenho();
+        } else if (alvo.tipo === 'info') abrirInfo(TEXTO_GAUSSIMETRO);
         else if (alvo.tipo === 'eixos') mudarEixos(alvo.gaussimetro, alvo.gaussimetro.eixos === 'sonda' ? 'tela' : 'sonda');
         else mudarUnidade(alvo.gaussimetro, alvo.unidade);
         ev.preventDefault();
@@ -1639,8 +2147,26 @@ export function montarCampoMagnetico(raiz) {
   }
 
   /** Fecha os menus ao tocar fora deles. */
+  /** Fecha as caixas de explicação (painéis de cálculo e de forças, aviso). */
+  function fecharExplicacoes() {
+    fecharCalculo();
+    fecharForcas();
+    esconderAviso();
+  }
+
   function aoTocarFora(ev) {
+    // no celular, tocar fora de uma caixa de explicação a fecha (o canvas
+    // trata o toque: num objeto, a caixa continua aberta para acompanhá-lo)
+    if (
+      noCelular() &&
+      ev.target !== canvas &&
+      !ev.target.closest?.('.painel-calculo, .janela-info, [data-acao="calculo"], [data-acao="info-forcas"], .painel-grafico')
+    ) {
+      fecharCalculo();
+      fecharForcas();
+    }
     if (!ev.target.closest?.('.menu')) fecharMenus();
+    if (!avisoIma.hidden && !avisoIma.contains(ev.target)) esconderAviso(); // tocou fora do aviso
   }
 
   // ---- Botões e controles ----
@@ -1739,6 +2265,15 @@ export function montarCampoMagnetico(raiz) {
     // os botões do painel do gráfico são tratados por ele mesmo
     if (!botao || botao.closest('.painel-grafico')) return;
     const acao = botao.dataset.acao;
+    if (acao === 'zoom-normal') {
+      mudarZoom(1, { x: 0, y: 0 });
+      return;
+    }
+    if (acao === 'fechar-dica') {
+      dica.classList.add('fechada'); // (só no celular: no computador a dica fica)
+      guardarLocal('dica-campo-fechada', '1');
+      return;
+    }
     const doMenuAdicionar = !!botao.closest('#menu-adicionar');
     if (acao === 'abrir-materiais') {
       location.hash = '#/campo-magnetico/materiais';
@@ -1825,6 +2360,7 @@ export function montarCampoMagnetico(raiz) {
     else if (acao === 'pergunta') abrirInfo(TEXTO_PERGUNTA);
     else if (acao === 'fechar-aviso') esconderAviso();
     else if (acao === 'desselecionar') selecionar(null);
+    else if (acao === 'recolher-painel') recolherPainel(!painelIma.classList.contains('recolhido'));
     else if (acao === 'reiniciar') {
       fecharMenus();
       ativarFerramentaLinha(false);
@@ -1893,13 +2429,28 @@ export function montarCampoMagnetico(raiz) {
   }
 
   function aoTeclarNaPagina(ev) {
+    if (ev.key === 'Escape' && painelGrafico.classList.contains('tela-cheia')) {
+      telaCheiaGrafico(false);
+      return;
+    }
     if (ev.key === 'Escape') {
+      // Esc fecha uma coisa de cada vez: menu, janela, painel do cálculo, aviso, painel do objeto
+      const menuAberto = [...botoesMenu].some((b) => b.getAttribute('aria-expanded') === 'true');
+      const calculoAberto = !painelCalculo.hidden;
       fecharMenus();
       if (!janelaInfo.open) {
         fecharCalculo();
         fecharForcas();
       }
       if (ferramentaLinha) ativarFerramentaLinha(false);
+      if (menuAberto || janelaInfo.open || calculoAberto) return;
+      esconderDica();
+      if (!avisoIma.hidden) esconderAviso();
+      else if (estado.selecao !== null) {
+        const estavaNoPainel = painelIma.contains(document.activeElement);
+        selecionar(null);
+        if (estavaNoPainel) canvas.focus({ preventScroll: true });
+      }
     }
   }
 
@@ -1940,7 +2491,6 @@ export function montarCampoMagnetico(raiz) {
     canvas.parentElement.classList.remove('calculo-aberto');
   }
 
-  const celular = window.matchMedia?.('(max-width: 520px)');
 
   /**
    * O painel fica de um lado da tela (no computador, à direita; no
@@ -1950,8 +2500,8 @@ export function montarCampoMagnetico(raiz) {
   function posicionarCalculo(g) {
     const area = canvas.parentElement;
     area.classList.add('calculo-aberto');
-    const noCelular = !!celular?.matches;
-    const topo = !noCelular && !painelIma.hidden ? painelIma.offsetTop + painelIma.offsetHeight + 8 : 8;
+    const noCelular = ehCelular();
+    const topo = 8; // o painel do objeto flutua perto dele (não fica mais no canto)
     painelCalculo.style.setProperty('--topo-alternativo', `${topo}px`);
     const p = paraTela(g.x, g.y);
     // espaço livre entre a ponta da sonda e o painel, em cada posição
@@ -2079,7 +2629,7 @@ export function montarCampoMagnetico(raiz) {
   function posicionarForcas(ima) {
     const area = canvas.parentElement;
     area.classList.add('calculo-aberto');
-    const noCelular = !!celular?.matches;
+    const noCelular = ehCelular();
     const topoNormal = noCelular ? 4 : barraMesa.offsetTop + barraMesa.offsetHeight + 8;
     const topoAlt = !noCelular && !painelIma.hidden ? painelIma.offsetTop + painelIma.offsetHeight + 8 : 8;
     painelForcas.style.setProperty('--topo-forcas', `${topoNormal}px`);
@@ -2211,6 +2761,23 @@ export function montarCampoMagnetico(raiz) {
     if (ev.target === janelaInfo) fecharInfo();
   }
 
+  // ---- Gráfico em tela cheia (no celular: tocar no gráfico o amplia) ----
+  function telaCheiaGrafico(ligar) {
+    painelGrafico.classList.toggle('tela-cheia', ligar);
+    botaoTelaCheia.setAttribute('aria-pressed', String(ligar));
+    const nome = ligar ? 'Sair da tela cheia' : 'Abrir o gráfico em tela cheia';
+    botaoTelaCheia.setAttribute('aria-label', nome);
+    botaoTelaCheia.textContent = ligar ? '⤡' : '⛶';
+    botaoTelaCheia.title = nome;
+  }
+
+  painelGrafico.addEventListener('click', (ev) => {
+    const cheia = painelGrafico.classList.contains('tela-cheia');
+    if (ev.target.closest('[data-acao="tela-cheia-grafico"]')) telaCheiaGrafico(!cheia);
+    else if (ev.target.closest('[data-acao="fechar-grafico"]')) telaCheiaGrafico(false);
+    else if (!cheia && noCelular() && ev.target.closest('.grafico-area')) telaCheiaGrafico(true);
+  });
+
   // ---- Gráfico ----
   grafico = criarPainelGrafico(painelGrafico, {
     lerGaussimetros: () => estado.gaussimetros.map((g) => ({ id: g.id, leitura: leituraDe(g) })),
@@ -2220,7 +2787,10 @@ export function montarCampoMagnetico(raiz) {
       return { id: g.id, nome: nomeGaussimetro(g), unidade: g.unidade };
     },
     medirLinha,
-    aoMudar: () => atualizarControles(),
+    aoMudar: () => {
+      if (!grafico.visivel) telaCheiaGrafico(false);
+      atualizarControles();
+    },
   });
 
   raiz.addEventListener('click', aoClicar);
@@ -2232,10 +2802,10 @@ export function montarCampoMagnetico(raiz) {
   }
   document.addEventListener('pointerdown', aoTocarFora);
   document.addEventListener('keydown', aoTeclarNaPagina);
-  canvas.addEventListener('pointerdown', aoPressionar);
-  canvas.addEventListener('pointermove', aoMover);
-  canvas.addEventListener('pointerup', aoSoltar);
-  canvas.addEventListener('pointercancel', aoSoltar);
+  canvas.addEventListener('pointerdown', aoPressionarCanvas);
+  canvas.addEventListener('pointermove', aoMoverCanvas);
+  canvas.addEventListener('pointerup', aoSoltarCanvas);
+  canvas.addEventListener('pointercancel', aoSoltarCanvas);
   canvas.addEventListener('keydown', aoTeclar);
   entradaForca.addEventListener('input', aoMudarForca);
   entradaTerra.addEventListener('input', aoMudarTerra);
@@ -2245,6 +2815,7 @@ export function montarCampoMagnetico(raiz) {
   janelaInfo.addEventListener('close', aoFecharInfo);
   janelaInfo.addEventListener('click', aoClicarNaJanela);
 
+  if (lerLocal('dica-campo-fechada') === '1') dica.classList.add('fechada');
   atualizarControles();
   const observador = new ResizeObserver(() => redimensionar());
   observador.observe(canvas.parentElement);

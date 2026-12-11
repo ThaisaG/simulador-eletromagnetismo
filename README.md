@@ -28,13 +28,22 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
 - **Vários ímãs**: use o menu **Adicionar** para colocar ímãs na tela (até 6).
   Há três tipos: **barra**, **ferradura** e **disco**.
 - **Controles de cada ímã**: toque (ou clique) num ímã para selecioná-lo. Aparece um
-  painel com a **força** do ímã, os botões de **girar** (↺ e ↻) e o botão
-  **Remover**. Para mover, arraste o ímã; para girar, arraste também a bolinha
-  redonda que aparece na frente do ímã selecionado.
+  painel compacto, logo acima (ou abaixo, ou ao lado) do objeto, sem cobri-lo: uma
+  barra de ícones — **girar** (↺ e ↻), **cortar**, **📌 fixar**, **🧲 juntar**,
+  **🔍 ver por dentro** e **🗑 remover** — e a **força** do ímã. O nome de cada
+  ícone aparece ao passar o mouse, ao focar pelo teclado ou com um toque longo no
+  celular (e é lido pelos leitores de tela). O painel pode ser arrastado pela
+  barra de título e some ao tocar numa área vazia ou ao apertar **Esc**. No
+  celular, vira uma faixa fina na parte de baixo da tela, que pode ser recolhida
+  (▾). Fios, espiras, solenoides, bússolas e gaussímetros têm painéis iguais.
+  Para mover, arraste o ímã; para girar, arraste também a bolinha redonda que
+  aparece na frente do ímã selecionado.
 - **Quebrar o ímã**: com um ímã selecionado (barra, ferradura ou disco), o
-  painel mostra os botões de corte. Ao lado de cada um, um pequeno desenho do ímã
-  com uma linha tracejada indica onde será o corte; ao passar o mouse (ou focar o
-  botão pelo teclado), a mesma linha tracejada aparece sobre o ímã na tela.
+  painel mostra os botões de corte, cada um com um pequeno desenho do ímã e uma
+  linha tracejada que indica onde será o corte; ao passar o mouse (ou focar o
+  botão pelo teclado), a mesma linha tracejada aparece sobre o ímã na tela. As
+  explicações (caixa amarela) fecham sozinhas depois de alguns segundos ou ao
+  tocar fora delas.
   - **Cortar atravessando os polos**: o corte é perpendicular à magnetização.
     Cada pedaço ganha um polo novo na face do corte (um N e um S frente a
     frente), e os pedaços se atraem.
@@ -333,6 +342,43 @@ na realidade, os prótons giram milhões de vezes por segundo. O botão **ⓘ Ma
 informações** explica por que não se pode entrar com metal na sala do exame. O
 modelo é clássico e simplificado: a descrição completa envolve física quântica.
 
+### No celular
+
+Em telas de celular (até 520 px de largura em pé, ou até 500 px de altura
+deitado), o simulador muda o jeito de mostrar as coisas, sem mudar a física:
+
+- **Versão para celular ou para computador**: o botão no topo de todas as
+  telas mostra o nome da outra versão (**📱 Versão para celular** no
+  computador, **💻 Versão para computador** no celular); um toque troca. Por
+  padrão, a versão segue o tamanho da tela. A escolha fica salva no aparelho;
+  voltar para a versão do próprio aparelho desfaz a escolha. No
+  computador, a **Versão para celular** mostra o simulador numa moldura da
+  largura de um celular (360, 390, 412 ou 430 px, em pé ou deitado), para o
+  professor ver exatamente o que os alunos veem. No celular, a **Versão para
+  computador** desenha a página com 1024 px de largura.
+- **Simulação grande**: menus, painéis e explicações ficam em faixas na parte
+  de baixo, que podem ser recolhidas. A dica do Campo Magnético pode ser
+  fechada (e fica fechada neste aparelho).
+- **Gestos**: arrastar com um dedo move os objetos; a **pinça** com dois dedos
+  dá zoom (até 4×; o botão ⤢ 1× tira o zoom); **girar dois dedos sobre um
+  ímã** o gira (além da bolinha de girar).
+- **Bússolas**: a grade tem menos bússolas, maiores.
+- **Toques**: botões e alvos de toque têm pelo menos 44 px.
+- **Gaussímetro**: o mostrador é menor (só o visor; unidade, eixos e ⓘ ficam no
+  painel do objeto) e o botão − o recolhe numa linha com |B|.
+- **Gráficos**: tocar no gráfico (B × tempo ou B × distância) o abre em tela
+  cheia.
+- **Caixas de explicação** ("Como é calculado?", "Como as forças são
+  calculadas?", "Mais informações", "Pergunta para pensar"): ocupam no máximo
+  um terço da tela e fecham ao tocar fora.
+- **Materiais**: em "Comparar todos", um quadro de material por vez, com abas
+  e setas (Ferro, Alumínio, Bismuto, Supercondutor). O painel vai para baixo e
+  pode ser recolhido, como o da Ressonância Magnética.
+- **Celular deitado**: a simulação fica à esquerda e os controles à direita.
+- **Desempenho**: menos linhas de campo e, se os quadros ficarem caros num
+  celular simples, a animação passa a cerca de 30 quadros por segundo (a
+  física continua no tempo real).
+
 ---
 
 ## Como ver o simulador online
@@ -487,6 +533,13 @@ outras coisas:
   (`superposicao.test.js`);
 - os tipos de ímã: a ferradura vista de longe é igual a um dipolo, e entre as pontas
   o campo vai do Norte para o Sul (`imas.test.js`);
+- a **versão para celular** (`celular.test.js`): a escolha da versão é salva e
+  desfeita ao voltar para a versão do aparelho; o botão leva à outra versão; celulares de 360 a 430 px, em pé e deitados, usam a
+  versão para celular e o computador não; a moldura aparece só no computador;
+  a pinça mantém sob os dedos o ponto que estava sob eles e não sai do mundo;
+  girar os dedos gira o ímã do mesmo tanto; a animação só economiza quadros no
+  celular; o mostrador do gaussímetro é menor no celular; menos linhas de campo
+  com densidade menor;
 - as linhas de campo calculadas numericamente seguem a curva exata do dipolo,
   r = C·sen²θ, e saem do polo Norte para chegar ao polo Sul (`linhas.test.js`);
 - as marcas da régua correspondem à escala da tela (`regua.test.js`);
@@ -613,6 +666,8 @@ outras coisas:
 index.html                         página principal
 public/                            ícones do aplicativo
 src/main.js                        navegação entre as páginas
+src/versao.js                      versão para celular ou computador (botão da versão e moldura de celular)
+src/tela.js                        celular em pé ou deitado, ritmo da animação, gestos de dois dedos
 src/estilo.css                     aparência
 src/fontes.js                      redesenha os canvas quando as fontes terminam de carregar
 src/fontes/                        arquivos das fontes (WOFF2) e licenças
