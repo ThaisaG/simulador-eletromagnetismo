@@ -231,7 +231,7 @@ describe('Movimento na mesa', () => {
   it('não há torque nem força da Terra: só as fontes passadas contam', () => {
     const ima = criarIma('barra', 0, 0, 0.4, 1);
     const f = calcularForcas([ima]).porIma.get(ima);
-    expect(f).toEqual({ fx: 0, fy: 0, tau: 0 });
+    expect(f).toMatchObject({ fx: 0, fy: 0, tau: 0, rigidez: 0 });
   });
 
   it('a pergunta para pensar e a resposta são as combinadas', () => {
