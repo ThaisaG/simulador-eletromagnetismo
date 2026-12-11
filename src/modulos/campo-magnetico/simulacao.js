@@ -28,6 +28,7 @@ import {
   CORRENTE,
   ESPIRA,
   FIO,
+  FIO_DEITADO,
   SOLENOIDE,
   TIPOS_CORRENTE,
   voltasPorMetro,
@@ -72,8 +73,11 @@ import {
   desenharBussola,
   desenharBussolaAvulsa,
   desenharFioSonda,
+  desenharCampoZ,
   desenharCorrente,
+  desenharFioDeitado,
   desenharIconeDoCorte,
+  desenharLegendaCampoZ,
   desenharIma,
   desenharLinhaDoCorte,
   desenharLinhaMedida,
@@ -91,7 +95,7 @@ import { EIXOS, FORMULAS_AVANCADO, FORMULAS_BASICO } from './textos-calculo.js';
 import { TEXTO_GAUSSIMETRO } from './info-gaussimetro.js';
 import { TEXTO_FORCAS_AVANCADO, TEXTO_FORCAS_BASICO, forcasSobre, nomeDoObjeto, textosDasForcas } from './forcas-explicadas.js';
 import { aoCarregarFontes } from '../../fontes.js';
-import { criarRitmo, diferencaDeAngulo, ehCelular, geometriaDosDedos, limitarCentro, zoomDaPinca } from '../../tela.js';
+import { criarRitmo, diferencaDeAngulo, ehCelular, ehDeitado, geometriaDosDedos, limitarCentro, zoomDaPinca } from '../../tela.js';
 
 /** Largura (em metros) da menor dimensão visível da tela. */
 const LARGURA_VISIVEL = 0.3;
@@ -111,6 +115,14 @@ export const MAX_BUSSOLAS = 5;
 export const MAX_GAUSSIMETROS = 4;
 /** Raio (px) da bússola avulsa, maior que as da grade. */
 const RAIO_BUSSOLA = 30;
+/** Raio (px) da bússola grande do experimento de Oersted. */
+const RAIO_BUSSOLA_GRANDE = 60;
+const raioBussola = (b) => (b.grande ? RAIO_BUSSOLA_GRANDE : RAIO_BUSSOLA);
+/** Campo perpendicular à tela abaixo deste valor (T) não ganha símbolo ⊙/⊗. */
+const CAMPO_Z_MINIMO = 0.2e-6;
+/** Texto do experimento de Oersted. */
+export const TEXTO_OERSTED =
+  'Em 1820, Hans Christian Ørsted observou que a agulha de uma bússola se desviava quando passava corrente por um fio próximo. Foi a primeira prova de que a corrente elétrica cria campo magnético.';
 /** Campo abaixo deste valor (T) é considerado zero nas bússolas. */
 const CAMPO_DESPREZIVEL = 1e-10;
 /** Se o cálculo das linhas demorar mais que isto (ms), elas só são
@@ -153,6 +165,7 @@ const ICONES = {
   fio: '<span class="icone-corrente fio" aria-hidden="true"></span>',
   espira: '<span class="icone-corrente espira" aria-hidden="true"></span>',
   solenoide: '<span class="icone-corrente solenoide" aria-hidden="true"></span>',
+  fioDeitado: '<span class="icone-corrente fio-deitado" aria-hidden="true"></span>',
   bussola: '<span class="icone-bussola" aria-hidden="true"></span>',
   gaussimetro: '<span class="icone-gaussimetro" aria-hidden="true"></span>',
   materiais: '<span class="icone-materiais" aria-hidden="true"><span></span><span></span><span></span></span>',
@@ -212,6 +225,7 @@ export function montarCampoMagnetico(raiz) {
           <div class="menu-painel menu-abaixo" id="menu-aplicacoes" hidden>
             <a class="item-menu" href="#/campo-magnetico/ressonancia">🧲 Ressonância Magnética</a>
             <a class="item-menu" href="#/campo-magnetico/materiais">🧪 Materiais no campo magnético</a>
+            <button type="button" class="item-menu" data-acao="oersted">🧭 Experimento de Oersted</button>
           </div>
         </div>
       </header>
@@ -279,6 +293,17 @@ export function montarCampoMagnetico(raiz) {
               <input type="range" min="${CORRENTE.min}" max="${CORRENTE.max}" step="${CORRENTE.passo}" value="${CORRENTE.padrao}" data-acao="corrente">
               <output data-saida="corrente">5,0 A</output>
             </label>
+            <label class="controle-deslizante" data-para="fio-deitado">
+              <span>Comprimento</span>
+              <input type="range" min="${FIO_DEITADO.comprimento.min * 100}" max="${FIO_DEITADO.comprimento.max * 100}" step="${FIO_DEITADO.comprimento.passo * 100}" value="${FIO_DEITADO.comprimento.padrao * 100}" data-acao="comprimento-fio">
+              <output data-saida="comprimento-fio">16 cm</output>
+            </label>
+            <label class="controle-deslizante" data-para="fio-deitado">
+              <span>Altura</span>
+              <input type="range" min="${FIO_DEITADO.altura.min * 100}" max="${FIO_DEITADO.altura.max * 100}" step="${FIO_DEITADO.altura.passo * 100}" value="${FIO_DEITADO.altura.padrao * 100}" data-acao="altura-fio" aria-describedby="nota-altura-fio">
+              <output data-saida="altura-fio">1,0 cm</output>
+            </label>
+            <p class="nota-painel" data-para="fio-deitado" id="nota-altura-fio">Altura do fio acima da mesa (onde ficam as bússolas).</p>
             <label class="controle-deslizante" data-para="voltas">
               <span>Voltas</span>
               <input type="range" min="1" max="20" step="1" value="5" data-acao="voltas">
@@ -343,6 +368,19 @@ export function montarCampoMagnetico(raiz) {
             <div class="texto-calculo" data-aba-forcas="avancado" role="tabpanel" hidden>${TEXTO_FORCAS_AVANCADO}</div>
           </div>
         </section>
+        <section class="painel-oersted" hidden aria-labelledby="titulo-oersted">
+          <div class="oersted-topo">
+            <strong id="titulo-oersted">🧭 Experimento de Oersted</strong>
+            <button type="button" class="fechar" data-acao="fechar-oersted" aria-label="Fechar o painel do experimento de Oersted">✕</button>
+          </div>
+          <p class="oersted-texto">${TEXTO_OERSTED}</p>
+          <div class="oersted-botoes" role="group" aria-label="Corrente no fio">
+            <button type="button" class="botao pequeno" data-acao="oersted-ligar">Ligar</button>
+            <button type="button" class="botao pequeno secundario" data-acao="oersted-desligar">Desligar</button>
+            <button type="button" class="botao pequeno secundario" data-acao="oersted-inverter">⇄ Inverter corrente</button>
+          </div>
+          <p class="oersted-estado" data-saida="oersted" aria-live="polite"></p>
+        </section>
         <div class="aviso-ima" role="status" hidden>
           <p data-saida="aviso-ima"></p>
           <button type="button" class="fechar" data-acao="fechar-aviso" aria-label="Fechar o aviso">✕</button>
@@ -364,6 +402,7 @@ export function montarCampoMagnetico(raiz) {
           <div class="menu-painel" id="menu-visualizar" hidden>
             ${opcao('grade', 'Grade de bússolas')}
             ${opcao('linhas', 'Linhas de campo')}
+            ${opcao('campo-z', 'Campo saindo/entrando da tela (⊙ ⊗)')}
             ${opcao('regua', 'Régua')}
             ${opcao('terra', 'Campo da Terra')}
             <label class="controle-deslizante controle-terra">
@@ -412,6 +451,12 @@ export function montarCampoMagnetico(raiz) {
   const entradaVoltas = $('[data-acao="voltas"]');
   const saidaVoltas = $('[data-saida="voltas"]');
   const saidaPorMetro = $('[data-saida="por-metro"]');
+  const entradaComprimento = $('[data-acao="comprimento-fio"]');
+  const saidaComprimento = $('[data-saida="comprimento-fio"]');
+  const entradaAltura = $('[data-acao="altura-fio"]');
+  const saidaAltura = $('[data-saida="altura-fio"]');
+  const painelOersted = $('.painel-oersted');
+  const saidaOersted = $('[data-saida="oersted"]');
   const controlesDoPainel = raiz.querySelectorAll('.painel-ima [data-para]');
   const entradaTerra = $('[data-acao="intensidade-terra"]');
   const saidaTerra = $('[data-saida="terra"]');
@@ -447,6 +492,8 @@ export function montarCampoMagnetico(raiz) {
     selecao: null, // { tipo: 'ima' | 'bussola' | 'gaussimetro', id }
     mostrarGrade: true,
     mostrarLinhas: false,
+    mostrarCampoZ: true, // símbolos ⊙/⊗ do campo perpendicular à tela (fios deitados)
+    oersted: null, // id do fio do experimento de Oersted (painel aberto), ou null
     terra: { ligado: false, microtesla: 25 },
     regua: { visivel: false, x: -0.1, y: 0.09, angulo: 0 },
     incluirTerra: true, // o gaussímetro mede também o campo da Terra (se ligado)
@@ -754,8 +801,8 @@ export function montarCampoMagnetico(raiz) {
       obj.y = Math.max(-my, Math.min(my, obj.y));
     }
     // a bússola avulsa fica inteira à vista
-    const r = RAIO_BUSSOLA / escalaBase;
     for (const b of estado.bussolas) {
+      const r = raioBussola(b) / escalaBase;
       b.x = Math.max(-mx + r, Math.min(mx - r, b.x));
       b.y = Math.max(-my + r, Math.min(my - r, b.y));
     }
@@ -785,10 +832,12 @@ export function montarCampoMagnetico(raiz) {
     ctx.drawImage(camadaFixa, 0, 0);
     ctx.restore();
     desenharBussolasAvulsas();
+    desenharFiosDeitados();
     desenharGaussimetros();
     atualizarCalculo();
     posicionarPainel();
     atualizarForcas();
+    atualizarOersted();
     ritmo.medir(performance.now() - t0);
     if (!animando && estado.bussolas.some((b) => !emRepouso(b, campoEm(b.x, b.y)))) {
       iniciarAnimacao();
@@ -823,9 +872,12 @@ export function montarCampoMagnetico(raiz) {
     }
 
     if (estado.mostrarGrade) desenharBussolas();
+    if (estado.mostrarCampoZ) desenharCampoPerpendicular();
     const sel = selecionado();
     for (const ima of estado.imas) {
       const centro = paraTela(ima.x, ima.y);
+      // o fio deitado passa por cima das bússolas: é desenhado depois delas (em desenhar)
+      if (ima.tipo === 'fioDeitado') continue;
       if (ehCorrente(ima.tipo)) desenharCorrente(ctx, ima, centro, escala, ima === sel, MEDIDAS_CORRENTES);
       else desenharIma(ctx, ima, centro, escala, ima === sel, { verDentro: estado.verDentro });
     }
@@ -833,11 +885,7 @@ export function montarCampoMagnetico(raiz) {
     if (sel && previaCorte && !transicao && cortesDoIma(sel).includes(previaCorte)) {
       desenharLinhaDoCorte(ctx, sel, paraTela(sel.x, sel.y), escala, previaCorte);
     }
-    if (sel && podeGirar(sel)) {
-      const c = paraTela(sel.x, sel.y);
-      const d = alcanceDaFonte(sel) * escala;
-      desenharAlca(ctx, { x: c.x + d * Math.cos(sel.angulo), y: c.y + d * Math.sin(sel.angulo) }, alcaIma(sel));
-    }
+    if (sel && podeGirar(sel) && sel.tipo !== 'fioDeitado') desenharAlcaIma(sel);
     if (estado.regua.visivel) {
       const z = paraTela(estado.regua.x, estado.regua.y);
       desenharRegua(ctx, z, estado.regua.angulo, comprimentoCm(), escala);
@@ -860,13 +908,69 @@ export function montarCampoMagnetico(raiz) {
     }
   }
 
+  function desenharAlcaIma(ima) {
+    const c = paraTela(ima.x, ima.y);
+    const d = alcanceDaFonte(ima) * escala;
+    desenharAlca(ctx, { x: c.x + d * Math.cos(ima.angulo), y: c.y + d * Math.sin(ima.angulo) }, alcaIma(ima));
+  }
+
+  /** Fios deitados: por cima das bússolas (também das avulsas), como no experimento de Oersted. */
+  function desenharFiosDeitados() {
+    const sel = selecionado();
+    for (const ima of estado.imas) {
+      if (ima.tipo !== 'fioDeitado') continue;
+      desenharFioDeitado(ctx, ima, paraTela(ima.x, ima.y), escala, ima === sel);
+      if (ima === sel) desenharAlcaIma(ima);
+    }
+  }
+
+  /**
+   * Componente do campo perpendicular à tela (só existe com fios deitados):
+   * símbolos ⊙ (saindo) e ⊗ (entrando) entre as bússolas da grade, mais
+   * fortes onde o campo é maior.
+   */
+  function desenharCampoPerpendicular() {
+    if (!estado.imas.some((o) => o.tipo === 'fioDeitado' && o.ligado !== false)) return;
+    const espaco = noCelular() ? ESPACO_BUSSOLAS_CELULAR : ESPACO_BUSSOLAS;
+    const colunas = Math.floor(largura / espaco);
+    const filas = Math.floor(altura / espaco);
+    const x0 = (largura - (colunas - 1) * espaco) / 2;
+    const y0 = (altura - (filas - 1) * espaco) / 2;
+    const pontos = [];
+    let maior = 0;
+    for (let i = -1; i < colunas; i++) {
+      for (let j = -1; j < filas; j++) {
+        // no meio de quatro bússolas da grade, para não cobrir as agulhas
+        const px = x0 + (i + 0.5) * espaco;
+        const py = y0 + (j + 0.5) * espaco;
+        if (px < 6 || py < 6 || px > largura - 6 || py > altura - 6) continue;
+        const p = paraMundoTela(px, py);
+        const bz = campoEm(p.x, p.y).bz ?? 0;
+        if (Math.abs(bz) < CAMPO_Z_MINIMO) continue;
+        pontos.push({ px, py, bz });
+        maior = Math.max(maior, Math.abs(bz));
+      }
+    }
+    if (!pontos.length) return;
+    const raio = noCelular() ? 7 : 6;
+    for (const q of pontos) {
+      // bz interno entra na tela: negativo = saindo (⊙)
+      desenharCampoZ(ctx, { x: q.px, y: q.py }, raio, q.bz < 0, Math.sqrt(Math.abs(q.bz) / maior));
+    }
+    // no canto de baixo à esquerda; no celular deitado, o painel do
+    // experimento de Oersted fica ali, e a legenda vai para a direita
+    const y = altura - (grafico?.visivel ? painelGrafico.offsetHeight + 8 : 0) - 52;
+    if (!painelOersted.hidden && noCelular() && ehDeitado()) desenharLegendaCampoZ(ctx, largura - 8, y, true);
+    else desenharLegendaCampoZ(ctx, 8, y);
+  }
+
   function desenharBussolasAvulsas() {
     const sel = bussolaSelecionada();
     for (const b of estado.bussolas) {
       const p = paraTela(b.x, b.y);
-      desenharBussolaAvulsa(ctx, p, RAIO_BUSSOLA, b.angulo, b === sel);
+      desenharBussolaAvulsa(ctx, p, raioBussola(b), b.angulo, b === sel);
       if (precisaAvisoSemTerra(campoEm(b.x, b.y), estado.terra.ligado)) {
-        desenharAvisoBussola(ctx, p, RAIO_BUSSOLA, largura, altura, [
+        desenharAvisoBussola(ctx, p, raioBussola(b), largura, altura, [
           'Sem o campo da Terra, a agulha',
           'não teria para onde apontar.',
         ]);
@@ -924,10 +1028,13 @@ export function montarCampoMagnetico(raiz) {
         linhas: l && [
           { rotulo: 'Bx', valor: f(l.bx), cor: '#b71c1c' },
           { rotulo: 'By', valor: f(l.by), cor: '#0d3c7a' },
+          // com fios deitados, também a componente perpendicular à tela (+ saindo)
+          ...(l.bz !== undefined ? [{ rotulo: 'Bz', valor: f(l.bz), cor: '#00796b' }] : []),
           { rotulo: '|B|', valor: f(l.b) },
         ],
       });
-      textos.push(l ? `${titulo}: Bx ${f(l.bx)}, By ${f(l.by)}, |B| ${f(l.b)}.` : `${titulo}: ${aviso}.`);
+      const z = l?.bz !== undefined ? `, Bz ${f(l.bz)} (positivo saindo da tela)` : '';
+      textos.push(l ? `${titulo}: Bx ${f(l.bx)}, By ${f(l.by)}${z}, |B| ${f(l.b)}.` : `${titulo}: ${aviso}.`);
     }
     saidaLeitura.textContent = textos.join(' ');
   }
@@ -1047,7 +1154,7 @@ export function montarCampoMagnetico(raiz) {
         folga = Math.min(folga, Math.hypot(o.x - x, o.y - y) - (raioDaFonte(o) + r + 0.01));
       }
       for (const o of estado.bussolas) {
-        folga = Math.min(folga, Math.hypot(o.x - x, o.y - y) - (RAIO_BUSSOLA + 6) / escala - r);
+        folga = Math.min(folga, Math.hypot(o.x - x, o.y - y) - (raioBussola(o) + 6) / escala - r);
       }
       if (folga > 0) return { x, y };
       if (folga > maiorFolga) {
@@ -1123,7 +1230,8 @@ export function montarCampoMagnetico(raiz) {
       quebrar: !!ima && !corrente,
       juntar: !!ima && !corrente && pedacosDoGrupo(estado.imas, ima).length > 1,
       corrente,
-      voltas: corrente && ima.tipo !== 'fio',
+      voltas: corrente && !!TIPOS_CORRENTE[ima.tipo].voltas,
+      'fio-deitado': !!ima && ima.tipo === 'fioDeitado',
       solenoide: corrente && ima.tipo === 'solenoide',
       gaussimetro: !!gaussimetro,
     };
@@ -1143,6 +1251,10 @@ export function montarCampoMagnetico(raiz) {
           entradaVoltas.value = String(ima.voltas);
         }
         entradaCorrente.value = String(ima.corrente);
+        if (ima.tipo === 'fioDeitado') {
+          entradaComprimento.value = String(Math.round(ima.comprimento * 100));
+          entradaAltura.value = String(Math.round(ima.altura * 1000) / 10);
+        }
         mostrarValoresCorrente(ima);
       } else {
         $('[data-acao="fixar"]').setAttribute('aria-pressed', String(!!ima.fixo));
@@ -1166,6 +1278,10 @@ export function montarCampoMagnetico(raiz) {
     saidaVoltas.textContent = String(obj.voltas);
     if (obj.tipo === 'solenoide') {
       saidaPorMetro.textContent = `${SOLENOIDE.comprimento * 100} cm de comprimento: n = ${formatoInteiro.format(voltasPorMetro(obj))} voltas por metro`;
+    }
+    if (obj.tipo === 'fioDeitado') {
+      saidaComprimento.textContent = `${formatoInteiro.format(obj.comprimento * 100)} cm`;
+      saidaAltura.textContent = `${formatoForca.format(obj.altura * 100)} cm`;
     }
     if (obj.tipo === 'fio') {
       nomeIma.textContent = `${nomeIma.textContent.replace(/ [⊙⊗]$/, '')} ${obj.sentido > 0 ? '⊙' : '⊗'}`;
@@ -1260,6 +1376,10 @@ export function montarCampoMagnetico(raiz) {
     if (obj.tipo === 'fio') {
       const r = Math.max(FIO.raio, 8 / escala);
       local = [{ x: -r, y: -r }, { x: r, y: r }];
+    } else if (obj.tipo === 'fioDeitado') {
+      const a = obj.comprimento / 2;
+      const b = 10 / escala;
+      local = [{ x: -a, y: -b }, { x: a, y: -b }, { x: a, y: b }, { x: -a, y: b }];
     } else if (obj.tipo === 'espira') {
       const a = ESPIRA.raio + ESPIRA.raioFio;
       const b = ESPIRA.raioFio;
@@ -1297,7 +1417,7 @@ export function montarCampoMagnetico(raiz) {
       }
     } else if (bussola) {
       const q = paraTela(bussola.x, bussola.y);
-      incluir(q.x, q.y, RAIO_BUSSOLA + 6);
+      incluir(q.x, q.y, raioBussola(bussola) + 6);
     } else if (g) {
       const a = paraTela(g.x, g.y);
       incluir(a.x, a.y, 12);
@@ -1817,10 +1937,20 @@ export function montarCampoMagnetico(raiz) {
         if (Math.hypot(p.x - q.x, p.y - q.y) <= Math.max(alcance, 12)) return { tipo: 'ponta-linha', ponta };
       }
     }
+    // o fio deitado passa por cima das bússolas: é tocado antes delas
+    const selDeitado = selecionado()?.tipo === 'fioDeitado' ? selecionado() : null;
+    if (selDeitado) {
+      const a = alcaIma(selDeitado);
+      if (Math.hypot(p.x - a.x, p.y - a.y) <= alcance) return { tipo: 'girar-ima', ima: selDeitado };
+    }
+    for (let i = estado.imas.length - 1; i >= 0; i--) {
+      const ima = estado.imas[i];
+      if (ima.tipo === 'fioDeitado' && sobreAFonte(ima, m.x, m.y, Math.min(alcance, 14) / escala)) return { tipo: 'ima', ima };
+    }
     for (let i = estado.bussolas.length - 1; i >= 0; i--) {
       const b = estado.bussolas[i];
       const c = paraTela(b.x, b.y);
-      if (Math.hypot(p.x - c.x, p.y - c.y) <= RAIO_BUSSOLA + 4) return { tipo: 'bussola', bussola: b };
+      if (Math.hypot(p.x - c.x, p.y - c.y) <= raioBussola(b) + 4) return { tipo: 'bussola', bussola: b };
     }
     const sel = selecionado();
     if (sel && podeGirar(sel)) {
@@ -2175,6 +2305,8 @@ export function montarCampoMagnetico(raiz) {
     const marcar = (acao, ligado) => $(`[data-acao="${acao}"]`).setAttribute('aria-pressed', String(ligado));
     marcar('grade', mostrarGrade);
     marcar('linhas', mostrarLinhas);
+    marcar('campo-z', estado.mostrarCampoZ);
+    atualizarOersted();
     marcar('terra', terra.ligado);
     marcar('regua', regua.visivel);
     marcar('grafico', grafico.visivel);
@@ -2303,6 +2435,18 @@ export function montarCampoMagnetico(raiz) {
     else if (acao === 'aba-calculo') mostrarAbaCalculo(botao.dataset.aba);
     else if (acao === 'grade') estado.mostrarGrade = !estado.mostrarGrade;
     else if (acao === 'linhas') estado.mostrarLinhas = !estado.mostrarLinhas;
+    else if (acao === 'campo-z') estado.mostrarCampoZ = !estado.mostrarCampoZ;
+    else if (acao === 'oersted') montarOersted();
+    else if (acao === 'fechar-oersted') fecharOersted();
+    else if (acao === 'oersted-ligar' || acao === 'oersted-desligar') ligarOersted(acao === 'oersted-ligar');
+    else if (acao === 'oersted-inverter') {
+      const fio = fioDoOersted();
+      if (fio) {
+        fio.sentido = -fio.sentido;
+        if (selecionado() === fio) mostrarValoresCorrente(fio);
+        campoMudou();
+      }
+    }
     else if (acao === 'terra') {
       estado.terra.ligado = !estado.terra.ligado;
       campoMudou();
@@ -2370,6 +2514,7 @@ export function montarCampoMagnetico(raiz) {
       movimento.clear();
       paresAvisados.clear();
       fecharCalculo();
+      fecharOersted();
       grafico.zerar();
       selecionar(null);
       campoMudou();
@@ -2406,9 +2551,111 @@ export function montarCampoMagnetico(raiz) {
     pedirDesenho();
   }
 
+  /** Comprimento (cm) e altura (cm) do fio deitado. */
+  function aoMudarFioDeitado() {
+    const sel = selecionado();
+    if (!sel || sel.tipo !== 'fioDeitado') return;
+    sel.comprimento = Number(entradaComprimento.value) / 100;
+    sel.altura = Number(entradaAltura.value) / 100;
+    mostrarValoresCorrente(sel);
+    limitarPosicoes();
+    campoMudou();
+    pedirDesenho();
+  }
+
+  // ---- Experimento de Oersted (situação pronta) ----
+  const fioDoOersted = () => estado.imas.find((o) => o.id === estado.oersted) ?? null;
+
+  /**
+   * Fio deitado de norte a sul, 1 cm acima de uma bússola grande, com o
+   * campo da Terra ligado: sem corrente, a agulha aponta para o norte; ao
+   * ligar, ela se desvia; invertendo a corrente, desvia para o outro lado.
+   */
+  function montarOersted() {
+    fecharMenus();
+    ativarFerramentaLinha(false);
+    transicao = null;
+    esconderAviso();
+    fecharCalculo();
+    fecharForcas();
+    estado = estadoInicial();
+    movimento.clear();
+    paresAvisados.clear();
+    grafico.zerar();
+    if (zoom !== 1) mudarZoom(1, { x: 0, y: 0 });
+    // a corrente vai para o norte (para cima na tela), por cima da agulha
+    const fio = criarFonte('fioDeitado', 0, 0, -Math.PI / 2);
+    // cabe na altura da tela, com folga para as pontas
+    fio.comprimento = Math.min(0.24, Math.max(0.08, Math.floor((0.8 * altura) / escalaBase * 100) / 100));
+    fio.ligado = false;
+    estado.imas = [fio];
+    estado.gaussimetros = [];
+    estado.bussolas = [{ id: proximoIdBussola++, x: 0, y: 0, angulo: -Math.PI / 2, velocidade: 0, grande: true }];
+    estado.terra.ligado = true;
+    estado.oersted = fio.id;
+    limitarPosicoes();
+    selecionar(null);
+    campoMudou();
+    painelOersted.hidden = false;
+    atualizarOersted();
+  }
+
+  /** Direção na tela (norte para cima), em palavras: "para o norte (para cima)". */
+  function sentidoNaTela(angulo) {
+    // a tela tem y para baixo: ângulo −90° aponta para cima (norte)
+    const nomes = [
+      'para o leste (para a direita)',
+      'para o sudeste',
+      'para o sul (para baixo)',
+      'para o sudoeste',
+      'para o oeste (para a esquerda)',
+      'para o noroeste',
+      'para o norte (para cima)',
+      'para o nordeste',
+    ];
+    const k = Math.round(angulo / (Math.PI / 4));
+    return nomes[((k % 8) + 8) % 8];
+  }
+
+  function ligarOersted(ligar) {
+    const fio = fioDoOersted();
+    if (!fio) return;
+    fio.ligado = ligar;
+    campoMudou();
+  }
+
+  function fecharOersted() {
+    painelOersted.hidden = true;
+    estado.oersted = null;
+  }
+
+  /** Botões e texto do painel do experimento, conforme o fio. */
+  function atualizarOersted() {
+    if (painelOersted.hidden) return;
+    const fio = fioDoOersted();
+    const ligado = !!fio && fio.ligado !== false;
+    painelOersted.querySelector('[data-acao="oersted-ligar"]').disabled = !fio || ligado;
+    painelOersted.querySelector('[data-acao="oersted-desligar"]').disabled = !fio || !ligado;
+    painelOersted.querySelector('[data-acao="oersted-inverter"]').disabled = !fio;
+    // no celular, é uma faixa embaixo: fica acima do gráfico e do painel do objeto
+    let base = 0;
+    if (noCelular() && !ehDeitado()) {
+      if (grafico?.visivel) base = painelGrafico.offsetHeight + 8;
+      if (!painelIma.hidden && painelIma.offsetTop > 0) base = Math.max(base, altura - painelIma.offsetTop + 4);
+    }
+    const bottom = base ? `${base + 4}px` : '';
+    if (painelOersted.style.bottom !== bottom) painelOersted.style.bottom = bottom;
+    const texto = !fio
+      ? 'O fio do experimento foi removido. Escolha de novo Aplicações → Experimento de Oersted.'
+      : ligado
+      ? `Corrente ligada: ${formatoForca.format(fio.corrente)} A, ${sentidoNaTela(fio.angulo + (fio.sentido > 0 ? 0 : Math.PI))}. Veja a agulha se desviar.`
+      : 'Corrente desligada: a agulha aponta para o norte, guiada só pelo campo da Terra.';
+    if (saidaOersted.textContent !== texto) saidaOersted.textContent = texto;
+  }
+
   function aoMudarVoltas() {
     const sel = selecionado();
-    if (!sel || !ehCorrente(sel.tipo) || sel.tipo === 'fio') return;
+    if (!sel || !ehCorrente(sel.tipo) || !TIPOS_CORRENTE[sel.tipo].voltas) return;
     sel.voltas = Number(entradaVoltas.value);
     mostrarValoresCorrente(sel);
     campoMudou();
@@ -2467,6 +2714,7 @@ export function montarCampoMagnetico(raiz) {
     fio: 'fio: fio reto e longo, B = μ0·i/(2π·d)',
     espira: 'espira: resultado exato de Biot–Savart',
     solenoide: 'solenoide: soma das N espiras',
+    fioDeitado: 'fio deitado: Biot–Savart exato para um fio reto de comprimento finito, à altura h acima da mesa',
     terra: 'Terra: campo uniforme, para o norte (para cima)',
   };
   const escaparHtml = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -2555,16 +2803,19 @@ export function montarCampoMagnetico(raiz) {
       const t = textosDoCalculo(m, g.unidade, g.angulo, g.eixos);
       const linhas = t.linhas
         .map(
-          (l) => `<tr><th scope="row"><span class="cor-fonte" style="background:${l.cor}"></span>${escaparHtml(l.nome)}</th><td>${l.distancia}</td><td>${l.bx}</td><td>${l.by}</td></tr>`,
+          (l) => `<tr><th scope="row"><span class="cor-fonte" style="background:${l.cor}"></span>${escaparHtml(l.nome)}</th><td>${l.distancia}</td><td>${l.bx}</td><td>${l.by}</td>${t.temBz ? `<td>${l.bz}</td>` : ''}</tr>`,
         )
         .join('');
       const tipos = [...new Set(m.parcelas.map((p) => p.tipo))];
       const notas = [];
+      if (t.temBz) {
+        notas.push('Bz é a componente perpendicular à tela, criada pelos fios deitados: positiva saindo da tela (⊙), negativa entrando (⊗). A distância na tabela é até o centro do fio, medida na mesa; o fio fica à altura h acima dela.');
+      }
       if (estado.terra.ligado && !estado.incluirTerra) {
         notas.push('O campo da Terra está ligado, mas não entra na medida (Medir → Incluir o campo da Terra nas medidas).');
       }
       const sonda = g.eixos === 'tela'
-        ? `<p>O visor está nos <strong>eixos da tela</strong>, os mesmos da tabela: mostra exatamente Bx = ${t.visor.bx}, By = ${t.visor.by} e |B| = ${t.visor.b}, em qualquer posição da sonda.</p>`
+        ? `<p>O visor está nos <strong>eixos da tela</strong>, os mesmos da tabela: mostra exatamente Bx = ${t.visor.bx}, By = ${t.visor.by}${t.temBz ? `, Bz = ${t.visor.bz}` : ''} e |B| = ${t.visor.b}, em qualquer posição da sonda.</p>`
         : t.sonda
         ? `<p>A sonda está girada: a ponta aponta a φ = ${t.sonda.phi} do eixo x. O visor mostra as componentes nos eixos da sonda (y′ ao longo da haste, para a ponta; x′ perpendicular a ela):</p>
            <p class="formula bloco">Bx′ = Bx·sen φ − By·cos φ = ${t.visor.bx}<br>By′ = Bx·cos φ + By·sen φ = ${t.visor.by}<br>|B| = ${t.visor.b} (não muda ao girar a sonda)</p>`
@@ -2574,9 +2825,9 @@ export function montarCampoMagnetico(raiz) {
         ${
           m.parcelas.length
             ? `<div class="tabela-rolagem"><table class="tabela-calculo">
-            <thead><tr><th scope="col">Fonte</th><th scope="col">Distância até a sonda</th><th scope="col">Bx</th><th scope="col">By</th></tr></thead>
+            <thead><tr><th scope="col">Fonte</th><th scope="col">Distância até a sonda</th><th scope="col">Bx</th><th scope="col">By</th>${t.temBz ? '<th scope="col">Bz</th>' : ''}</tr></thead>
             <tbody>${linhas}</tbody>
-            <tfoot><tr><th scope="row"><span class="cor-fonte total"></span>Total (soma)</th><td></td><td>${t.total.bx}</td><td>${t.total.by}</td></tr></tfoot>
+            <tfoot><tr><th scope="row"><span class="cor-fonte total"></span>Total (soma)</th><td></td><td>${t.total.bx}</td><td>${t.total.by}</td>${t.temBz ? `<td>${t.total.bz}</td>` : ''}</tr></tfoot>
           </table></div>`
             : '<p>Não há fontes de campo na tela: o campo é zero.</p>'
         }
@@ -2811,6 +3062,8 @@ export function montarCampoMagnetico(raiz) {
   entradaTerra.addEventListener('input', aoMudarTerra);
   entradaCorrente.addEventListener('input', aoMudarCorrente);
   entradaVoltas.addEventListener('input', aoMudarVoltas);
+  entradaComprimento.addEventListener('input', aoMudarFioDeitado);
+  entradaAltura.addEventListener('input', aoMudarFioDeitado);
   entradaArquivo.addEventListener('change', aoEscolherArquivo);
   janelaInfo.addEventListener('close', aoFecharInfo);
   janelaInfo.addEventListener('click', aoClicarNaJanela);

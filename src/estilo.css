@@ -1062,6 +1062,49 @@ a.item-menu {
   cursor: pointer;
 }
 
+/* Experimento de Oersted: texto e botões da corrente */
+.painel-oersted {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  width: min(320px, calc(100% - 16px));
+  padding: 8px 10px 10px;
+  background: #fffdf8;
+  border: 2px solid var(--azul);
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.oersted-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.oersted-texto {
+  margin: 4px 0 8px;
+}
+
+.oersted-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.oersted-botoes .botao:disabled {
+  opacity: 0.45;
+}
+
+.oersted-estado {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: var(--suave);
+}
+
 .aviso-ima {
   position: absolute;
   left: 50%;
@@ -1209,6 +1252,25 @@ button:disabled {
   border: 2px solid #b5651d;
   border-radius: 50%;
   background: radial-gradient(circle, #1d1d1d 2.5px, #fff7ec 3px);
+}
+
+/* fio deitado na mesa: um segmento de cobre com a seta da corrente */
+.icone-corrente.fio-deitado {
+  position: relative;
+  width: 24px;
+  height: 5px;
+  background: #b5651d;
+  border-radius: 3px;
+}
+
+.icone-corrente.fio-deitado::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 9px;
+  border-top: 5.5px solid transparent;
+  border-bottom: 5.5px solid transparent;
+  border-left: 7px solid #1d1d1d;
 }
 
 /* espira vista de lado */
@@ -2471,6 +2533,28 @@ button:disabled {
     justify-content: center;
   }
 
+  /* experimento de Oersted: faixa na parte de baixo, acima do painel do objeto */
+  .painel-oersted {
+    top: auto;
+    bottom: 4px;
+    left: 4px;
+    right: 4px;
+    width: auto;
+    padding: 4px 8px 8px;
+    font-size: 0.8rem;
+    line-height: 1.3;
+  }
+  .oersted-texto {
+    margin: 2px 0 6px;
+  }
+  .oersted-estado {
+    margin-top: 4px;
+    font-size: 0.75rem;
+  }
+  .oersted-botoes .botao.pequeno {
+    min-height: 44px;
+  }
+
   /* alvos de toque de pelo menos 44 px */
   .botao-versao {
     height: 44px;
@@ -2617,6 +2701,17 @@ button:disabled {
 
 /* ---------- Celular deitado: simulação à esquerda, controles à direita ---------- */
 @media (orientation: landscape) and (max-height: 500px) {
+  /* experimento de Oersted no celular deitado: coluna à esquerda, sem
+     cobrir a bússola do meio da tela */
+  .painel-oersted {
+    top: 56px;
+    bottom: 4px;
+    right: auto;
+    width: 216px;
+    overflow-y: auto;
+    font-size: 0.75rem;
+  }
+
   /* rótulos longos viram só o ícone (os menus da coluna mostram o nome) */
   .longo {
     display: none;

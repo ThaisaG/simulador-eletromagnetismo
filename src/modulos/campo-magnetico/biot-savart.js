@@ -102,6 +102,42 @@ export function somarEspira(espira, x, y, saida) {
   }
 }
 
+/**
+ * Campo de um fio reto de comprimento finito, deitado acima da mesa
+ * (paralelo à tela), num ponto da mesa (z = 0), somado em `saida`.
+ * `fio` = { x, y, ux, uy, comprimento, altura, i }: centro do fio visto de
+ * cima (m), direção da corrente (vetor unitário na tela), comprimento (m),
+ * altura acima da mesa (m) e corrente (A, com sinal: i > 0 corre no sentido
+ * de (ux, uy)). Como z entra na tela, o fio fica em z = −altura (mais perto
+ * de quem olha, por cima das bússolas).
+ *
+ * Integral exata de Biot–Savart ao longo do segmento: com r⊥ o vetor que
+ * vai do pé da perpendicular (sobre a reta do fio) até o ponto, d = |r⊥| e
+ * t1, t2 as posições das pontas ao longo do fio, medidas a partir desse pé,
+ *   B = (μ0 I / 4π) · (û × r⊥) / d² · [t / √(d² + t²)] de t1 a t2.
+ * Para um fio longo, logo abaixo dele (d = altura), B = μ0 I / (2π · altura).
+ *
+ * Soma também `saida.bz` (a componente perpendicular à tela, z entrando).
+ */
+export function somarFioDeitado(fio, x, y, saida) {
+  const { ux, uy, altura: h } = fio;
+  const dx = x - fio.x;
+  const dy = y - fio.y;
+  const s = dx * ux + dy * uy; // posição do pé da perpendicular, ao longo do fio
+  const px = dx - s * ux; // parte de r⊥ no plano da mesa
+  const py = dy - s * uy;
+  const d2 = px * px + py * py + h * h;
+  if (d2 === 0) return;
+  const t2 = fio.comprimento / 2 - s;
+  const t1 = -fio.comprimento / 2 - s;
+  const integral = t2 / Math.sqrt(d2 + t2 * t2) - t1 / Math.sqrt(d2 + t1 * t1);
+  const f = ((MU0 * fio.i) / (4 * Math.PI)) * (integral / d2);
+  // û × r⊥, com û = (ux, uy, 0) e r⊥ = (px, py, h)
+  saida.bx += f * uy * h;
+  saida.by -= f * ux * h;
+  saida.bz = (saida.bz ?? 0) + f * (ux * py - uy * px);
+}
+
 /** Número de grupos de voltas usados longe do solenoide (modo rápido). */
 export const GRUPOS_SOLENOIDE = 12;
 

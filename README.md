@@ -18,7 +18,7 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
 
 - **Três menus**, na barra de baixo (cabem na tela do celular):
   - **Adicionar**: ímã em barra, ferradura, disco, fio, espira, solenoide,
-    bússola e gaussímetro;
+    fio deitado, bússola e gaussímetro;
   - **Visualizar**: grade de bússolas, linhas de campo, régua e campo da Terra
     (com a intensidade);
   - **Medir**: gráfico, medir ao longo de uma linha, incluir o campo da Terra nas
@@ -176,8 +176,8 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   - **Supercondutor**: abaixo de 92 K expulsa o campo (efeito Meissner) e
     flutua sobre um ímã de neodímio; aquecido, cai.
   - **Gaussímetro**: mede o campo dentro e perto das amostras.
-- **Correntes elétricas**: **Fio**, **Espira** e **Solenoide**, no menu
-  **Adicionar**, colocam
+- **Correntes elétricas**: **Fio**, **Espira**, **Solenoide** e **Fio deitado**,
+  no menu **Adicionar**, colocam
   na tela fontes de campo feitas de fio com corrente (ímãs e correntes, juntos,
   até 6). A tela mostra um "corte" pelo meio:
   - **Fio**: um fio reto que atravessa a tela. ⊙ quer dizer corrente **saindo** da
@@ -190,10 +190,31 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   - **Solenoide**: uma bobina comprida (10 cm), com muitas voltas. Por dentro, o
     campo é forte e quase uniforme; por fora, parece o campo de um ímã em barra
     (as letras N e S mostram os polos).
+  - **Fio deitado na mesa**: um fio reto desenhado no plano da tela, a uma
+    pequena altura acima das bússolas (de 0,5 a 5 cm; começa em 1 cm), como um
+    fio passando por cima de uma bússola na mesa. Pode ser arrastado, girado
+    (pela bolinha) e ter o **comprimento** (4 a 28 cm) e a **altura** ajustados;
+    setas no fio mostram o sentido da corrente, e a sombra na mesa mostra a
+    altura. O campo dele tem duas partes: a do **plano da tela**, que move as
+    bússolas (logo abaixo do fio, elas ficam atravessadas, perpendiculares a ele,
+    e viram para o outro lado ao inverter a corrente); e a **perpendicular à
+    tela**, mostrada com símbolos **⊙** (campo saindo da tela) de um lado do fio e
+    **⊗** (entrando) do outro: o campo "abraça" o fio. Os símbolos podem ser
+    desligados em **Visualizar → Campo saindo/entrando da tela (⊙ ⊗)**. Com fios
+    deitados, o gaussímetro mostra também **Bz** (positivo saindo da tela), e
+    |B| = √(Bx² + By² + Bz²).
 - **Controles de cada corrente**: toque na fonte para ajustar a **corrente** (de
   0,5 A a 10 A) e o **número de voltas** (espira: 1 a 20; solenoide: 5 a 40). O
-  botão **⇄ Inverter** troca o sentido da corrente. A espira e o solenoide podem
-  ser girados; o fio, não (ele é igual em todas as direções).
+  botão **⇄ Inverter** troca o sentido da corrente. A espira, o solenoide e o fio
+  deitado podem ser girados; o fio, não (ele é igual em todas as direções).
+- **Experimento de Oersted** (em **Aplicações → 🧭 Experimento de Oersted**): uma
+  situação pronta, com o fio deitado de norte a sul, 1 cm acima de uma bússola
+  grande, e o campo da Terra ligado. Os botões **Ligar**, **Desligar** e
+  **Inverter corrente** mostram a agulha se desviando para um lado, voltando
+  para o norte e se desviando para o outro lado. O painel traz o texto: "Em
+  1820, Hans Christian Ørsted observou que a agulha de uma bússola se desviava
+  quando passava corrente por um fio próximo. Foi a primeira prova de que a
+  corrente elétrica cria campo magnético."
 - **Soma dos campos**: o campo mostrado é sempre a soma dos campos de todos os ímãs
   e correntes (e da Terra, se estiver ligada).
 - **Grade de bússolas**: mostra para onde o campo aponta em cada lugar (a ponta
@@ -475,6 +496,12 @@ exato:
 - **Espira circular** (raio R = 3 cm, N voltas): em qualquer ponto, o programa usa a
   fórmula exata da integral de Biot–Savart ao longo do círculo (com as chamadas
   integrais elípticas). No centro ela dá B = μ₀ · N · I / (2R).
+- **Fio deitado** (comprimento L, à altura h acima da mesa): a integral de
+  Biot–Savart ao longo do fio reto, em 3D, dá
+  B = μ₀ · I / (4π d) · (sen θ₂ − sen θ₁), em que d é a distância do ponto até a
+  reta do fio e θ₁, θ₂ são os ângulos com que se veem as pontas. Logo abaixo de
+  um fio longo, B = μ₀ · I / (2π h). O vetor tem uma parte no plano da tela
+  (Bx, By) e uma perpendicular a ela (Bz).
 - **Solenoide** (comprimento L = 10 cm, raio 2 cm, N voltas): é a soma de N
   espiras, uma para cada volta. Num solenoide longo, o campo dentro é
   B = μ₀ · n · I, com n = N / L (voltas por metro). Como o solenoide do
@@ -550,6 +577,14 @@ outras coisas:
   soma numérica direta da lei de Biot–Savart, pedacinho por pedacinho; de longe, a
   espira se comporta como um ímã (dipolo de momento N·I·πR²); o solenoide tem polo
   Norte do lado para onde o campo aponta, como um ímã em barra;
+- o **fio deitado** (`fio-deitado.test.js`): logo abaixo de um fio longo,
+  |B| ≈ μ₀·i/(2π·h), sendo h a altura do fio (para várias alturas e correntes), e
+  o campo fica todo no plano da mesa, perpendicular ao fio; inverter a corrente
+  inverte o campo (as três componentes); Bz sai da tela de um lado do fio (⊙) e
+  entra do outro (⊗), com o mesmo valor; o resultado confere com a soma numérica
+  da lei de Biot–Savart (também além das pontas do fio) e com a fórmula
+  μ₀·i/(4π·d)·(sen θ₂ − sen θ₁); desligado, não há campo; o gaussímetro mostra Bz
+  (positivo saindo da tela), que não muda ao girar a sonda, e |B| em 3D;
 - as linhas de campo do fio são círculos fechados em volta dele, e as do solenoide
   e da espira passam por dentro deles (`linhas.test.js`);
 - o painel **Como é calculado?** (`calculo.test.js`):
@@ -677,7 +712,7 @@ src/modulos/campo-magnetico/       módulo Campo Magnético
   fisica.js                        cálculo do campo (dipolo, polo, Terra, soma)
   biot-savart.js                   campo das correntes (lei de Biot–Savart)
   imas.js                          tipos de ímã: barra, ferradura e disco
-  correntes.js                     fontes de corrente: fio, espira e solenoide
+  correntes.js                     fontes de corrente: fio, espira, solenoide e fio deitado
   fontes.js                        junta ímãs e correntes
   linhas.js                        cálculo das linhas de campo
   regua.js                         marcas da régua em centímetros

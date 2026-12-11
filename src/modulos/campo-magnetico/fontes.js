@@ -1,6 +1,6 @@
 /**
  * Fontes de campo do simulador: ímãs (barra, ferradura, disco) e
- * correntes (fio, espira, solenoide). Este arquivo junta os dois tipos
+ * correntes (fio, espira, solenoide, fio deitado na mesa). Este arquivo junta os dois tipos
  * para o resto do programa poder tratá-los do mesmo jeito.
  */
 import {
@@ -80,7 +80,8 @@ export function partidaDasLinhas(obj, vista, escala) {
 
 /**
  * Junta tudo o que é preciso para calcular o campo: dipolos e polos dos
- * ímãs, fios, espiras e solenoides das correntes e o campo uniforme (Terra).
+ * ímãs, fios, espiras, solenoides e fios deitados das correntes e o campo
+ * uniforme (Terra).
  * `rapido`: cálculo mais leve longe dos solenoides (para as linhas).
  */
 export function montarFontes(objetos, uniforme = null, rapido = false) {
@@ -100,6 +101,7 @@ export function montarFontes(objetos, uniforme = null, rapido = false) {
     fios: so(correntes.flatMap((c) => c.fios)),
     espiras: so(correntes.flatMap((c) => c.espiras)),
     solenoides: so(correntes.flatMap((c) => c.solenoides)),
+    fiosDeitados: so(correntes.flatMap((c) => c.fiosDeitados)),
     uniforme: uniforme && numerosFinitos(uniforme) ? uniforme : null,
   };
 }

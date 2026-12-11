@@ -6,8 +6,8 @@
  *  - ímã em ferradura: dois polos, Norte e Sul, nas pontas (imas.js);
  *  - pedaços de ímã quebrado (quebrar.js): barra e metade de disco são
  *    dipolos no centro do pedaço; pedaço de ferradura, polos nas faces;
- *  - fio, espira e solenoide: resultados exatos da lei de Biot–Savart
- *    (biot-savart.js);
+ *  - fio, espira, solenoide e fio deitado: resultados exatos da lei de
+ *    Biot–Savart (biot-savart.js);
  *  - Terra: campo uniforme, para o norte (para cima na tela).
  */
 
@@ -28,6 +28,8 @@ const CORPO_BASICO = `
   <em>Ímã quebrado:</em> cada pedaço segue o mesmo modelo, com força proporcional ao seu tamanho. Um pedaço de barra e a metade de um disco são dipolos no centro do pedaço; um pedaço de ferradura tem um polo em cada face das suas pontas (na face do corte, o polo novo).</li>
   <li>Fio reto e longo com corrente: <span class="formula">B = μ0 · i / (2π · d)</span><br>
   (d é a distância até o centro do fio.)</li>
+  <li>Fio deitado na mesa, à altura h, logo abaixo dele: <span class="formula">B = μ0 · i / (2π · h)</span><br>
+  (Vale quando o fio é bem mais comprido que h e o ponto está longe das pontas. Embaixo do fio, o campo fica no plano da mesa, perpendicular ao fio, e gira as bússolas. Dos lados do fio, o campo também tem uma parte saindo da tela (⊙) de um lado e entrando (⊗) do outro: as linhas de campo "abraçam" o fio. Essa parte é a componente Bz que o gaussímetro mostra.)</li>
   <li>Centro de uma espira circular com N voltas: <span class="formula">B = μ0 · N · i / (2R)</span><br>
   (O simulador calcula o campo da espira em qualquer ponto, não só no centro: veja a aba Avançado.)</li>
   <li>Interior de um solenoide longo: <span class="formula">B = μ0 · N · i / L</span><br>
@@ -51,7 +53,8 @@ const CORPO_AVANCADO = `
 <ul>
   <li>fio reto e longo: B = μ0·i/(2π·d), em círculos em volta do fio (dentro do fio, com a corrente espalhada por igual, B = μ0·i·d/(2π·R²));</li>
   <li>espira: a fórmula exata da integral ao longo do círculo, escrita com as integrais elípticas K e E. Com N voltas, é como uma espira com corrente N·i;</li>
-  <li>solenoide: a soma dos campos das N espiras, uma por volta, espalhadas ao longo do comprimento.</li>
+  <li>solenoide: a soma dos campos das N espiras, uma por volta, espalhadas ao longo do comprimento;</li>
+  <li>fio deitado (um fio reto de comprimento L, à altura h acima da mesa): a integral de Biot–Savart ao longo do fio dá B = μ0·i/(4π·d)·(sen θ2 − sen θ1), em que d é a distância do ponto da mesa até a reta do fio (d² = h² + s², sendo s a distância medida na mesa) e θ1, θ2 são os ângulos com que se veem as pontas do fio. O vetor B é perpendicular ao fio e a d, por isso tem uma parte no plano da tela (Bx, By, que move as bússolas) e uma parte perpendicular a ela (Bz, positiva saindo da tela). Logo abaixo de um fio longo, d = h e B = μ0·i/(2π·h).</li>
 </ul>
 <p>Os testes automáticos do simulador conferem esses resultados com a soma direta dos pedacinhos dl.</p>
 <p>O campo total é a soma vetorial de todas as fontes (superposição).</p>

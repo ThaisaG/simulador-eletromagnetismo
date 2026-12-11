@@ -572,11 +572,11 @@ export function desenharBussolaAvulsa(ctx, p, raio, angulo, selecionada) {
     ctx.lineTo(p.x + (raio - 8) * Math.cos(a), p.y + (raio - 8) * Math.sin(a));
   }
   ctx.stroke();
-  ctx.font = 'bold 8px Nunito, system-ui, sans-serif';
+  ctx.font = `bold ${Math.round(Math.max(8, raio / 3.75))}px Nunito, system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#555';
-  const d = raio - 12;
+  const d = raio - Math.max(12, raio * 0.4);
   ctx.fillText('N', p.x, p.y - d);
   ctx.fillText('S', p.x, p.y + d);
   ctx.fillText('L', p.x + d, p.y);
@@ -585,7 +585,7 @@ export function desenharBussolaAvulsa(ctx, p, raio, angulo, selecionada) {
   const c = Math.cos(angulo);
   const s = Math.sin(angulo);
   const comp = raio - 7;
-  const meia = 4;
+  const meia = Math.max(4, raio / 7.5);
   ctx.beginPath();
   ctx.moveTo(p.x + comp * c, p.y + comp * s);
   ctx.lineTo(p.x - meia * s, p.y + meia * c);
@@ -760,6 +760,153 @@ export function desenharCorrente(ctx, obj, centro, escala, selecionado, medidas)
     desenharSimboloCorrente(ctx, local(xl, -SOLENOIDE.raio), rf, saindo);
     desenharSimboloCorrente(ctx, local(xl + (passo * 0.5) / escala, SOLENOIDE.raio), rf, !saindo);
   }
+}
+
+/**
+ * Fio deitado na mesa, visto de cima: um segmento de cobre com as pontas
+ * (os contatos) e setas no sentido da corrente. A sombra na mesa, deslocada
+ * conforme a altura, mostra que o fio passa por cima das bússolas.
+ * Desligado, o fio fica sem setas.
+ */
+export function desenharFioDeitado(ctx, obj, centro, escala, selecionado) {
+  const dir = obj.sentido > 0 ? 1 : -1;
+  const ux = Math.cos(obj.angulo);
+  const uy = Math.sin(obj.angulo);
+  const meio = (obj.comprimento / 2) * escala;
+  const a = { x: centro.x - ux * meio, y: centro.y - uy * meio };
+  const b = { x: centro.x + ux * meio, y: centro.y + uy * meio };
+  const grossura = 5;
+  ctx.save();
+  if (selecionado) {
+    contornoSelecao(ctx, () => {
+      const nx = -uy * 12;
+      const ny = ux * 12;
+      const ex = ux * 12;
+      const ey = uy * 12;
+      ctx.moveTo(a.x - ex + nx, a.y - ey + ny);
+      ctx.lineTo(b.x + ex + nx, b.y + ey + ny);
+      ctx.lineTo(b.x + ex - nx, b.y + ey - ny);
+      ctx.lineTo(a.x - ex - nx, a.y - ey - ny);
+      ctx.closePath();
+    });
+  }
+  // sombra na mesa: mais longe e mais apagada quanto mais alto o fio
+  const sombra = Math.min(14, 2 + obj.altura * escala * 0.35);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = `rgba(0, 0, 0, ${Math.max(0.08, 0.22 - obj.altura * 3)})`;
+  ctx.lineWidth = grossura + 1;
+  ctx.filter = 'blur(1.5px)';
+  ctx.beginPath();
+  ctx.moveTo(a.x + sombra * 0.6, a.y + sombra);
+  ctx.lineTo(b.x + sombra * 0.6, b.y + sombra);
+  ctx.stroke();
+  ctx.filter = 'none';
+  // o fio de cobre, com um brilho no meio
+  ctx.strokeStyle = '#8d4a12';
+  ctx.lineWidth = grossura + 2;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+  ctx.strokeStyle = COBRE;
+  ctx.lineWidth = grossura;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 220, 170, 0.8)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // contatos nas pontas
+  for (const p of [a, b]) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#5d4037';
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  // setas no sentido da corrente
+  if (obj.ligado !== false) {
+    const cabem = Math.max(1, Math.min(4, Math.floor((2 * meio) / 70)));
+    for (let k = 0; k < cabem; k++) {
+      const t = ((k + 0.5) / cabem - 0.5) * 2 * meio;
+      const px = centro.x + ux * t;
+      const py = centro.y + uy * t;
+      const fx = ux * dir;
+      const fy = uy * dir;
+      ctx.beginPath();
+      ctx.moveTo(px + fx * 8, py + fy * 8);
+      ctx.lineTo(px - fx * 5 - fy * 6, py - fy * 5 + fx * 6);
+      ctx.lineTo(px - fx * 5 + fy * 6, py - fy * 5 - fx * 6);
+      ctx.closePath();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = CORES.texto;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/** Cor dos símbolos do campo perpendicular à tela (⊙ e ⊗). */
+export const COR_CAMPO_Z = '#00796b';
+
+/**
+ * Símbolo do campo perpendicular à tela num ponto da mesa:
+ * ⊙ = saindo da tela; ⊗ = entrando. `forca` (0 a 1) deixa o símbolo mais
+ * forte onde o campo é maior.
+ */
+export function desenharCampoZ(ctx, p, raio, saindo, forca) {
+  ctx.save();
+  ctx.globalAlpha = 0.2 + 0.8 * Math.max(0, Math.min(1, forca));
+  ctx.strokeStyle = COR_CAMPO_Z;
+  ctx.fillStyle = COR_CAMPO_Z;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, raio, 0, Math.PI * 2);
+  ctx.stroke();
+  if (saindo) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, Math.max(1.4, raio * 0.3), 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const d = raio * 0.62;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(p.x - d, p.y - d);
+    ctx.lineTo(p.x + d, p.y + d);
+    ctx.moveTo(p.x + d, p.y - d);
+    ctx.lineTo(p.x - d, p.y + d);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Legenda dos símbolos ⊙ e ⊗, num canto da tela: (x, y) é o canto de cima
+ * à esquerda; com `direita`, a legenda termina em x (canto de cima à direita).
+ */
+export function desenharLegendaCampoZ(ctx, x, y, direita = false) {
+  ctx.save();
+  const texto1 = 'campo saindo da tela';
+  const texto2 = 'campo entrando na tela';
+  ctx.font = '12px Nunito, system-ui, sans-serif';
+  const w = 34 + Math.max(ctx.measureText(texto1).width, ctx.measureText(texto2).width);
+  if (direita) x -= w;
+  ctx.fillStyle = 'rgba(251, 248, 241, 0.9)';
+  ctx.strokeStyle = 'rgba(0, 121, 107, 0.4)';
+  ctx.lineWidth = 1;
+  retanguloRedondo(ctx, x, y, w, 44, 6);
+  ctx.fill();
+  ctx.stroke();
+  desenharCampoZ(ctx, { x: x + 15, y: y + 13 }, 6, true, 1);
+  desenharCampoZ(ctx, { x: x + 15, y: y + 31 }, 6, false, 1);
+  ctx.fillStyle = CORES.texto;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(texto1, x + 27, y + 13.5);
+  ctx.fillText(texto2, x + 27, y + 31.5);
+  ctx.restore();
 }
 
 /** Contorno tracejado de seleção; `caminho` desenha a forma. */
@@ -1029,13 +1176,16 @@ export function desenharMostrador(ctx, x, y, m) {
   ctx.stroke();
   ctx.textBaseline = 'middle';
   if (m.linhas) {
+    // com Bz (fios deitados), 4 linhas: um pouco mais juntas
+    const passo = m.linhas.length > 3 ? 12.5 : 16;
+    const fonte = m.linhas.length > 3 ? 11.5 : 13;
     m.linhas.forEach((l, i) => {
-      const yy = y + 24 + 4 + 16 * (i + 0.5);
+      const yy = y + 24 + 3 + passo * (i + 0.5) + (m.linhas.length > 3 ? 0 : 1);
       ctx.font = `bold 12px Nunito, Nunito, system-ui, sans-serif`;
       ctx.fillStyle = l.cor ?? '#1b2a1b';
       ctx.textAlign = 'left';
       ctx.fillText(l.rotulo, x + 11, yy);
-      ctx.font = `bold 13px Nunito, system-ui, sans-serif`;
+      ctx.font = `bold ${fonte}px Nunito, system-ui, sans-serif`;
       ctx.fillStyle = '#1b2a1b';
       ctx.textAlign = 'right';
       ctx.fillText(l.valor, x + w - 11, yy);
@@ -1092,7 +1242,7 @@ function desenharMostradorPequeno(ctx, x, y, m, modo) {
   ctx.strokeStyle = '#37474f';
   ctx.stroke();
   ctx.textBaseline = 'middle';
-  const modulo = m.linhas?.[2];
+  const modulo = m.linhas?.find((l) => l.rotulo === '|B|');
   if (modo === 'recolhido') {
     ctx.fillStyle = '#1b2a1b';
     ctx.textAlign = 'left';
@@ -1112,13 +1262,15 @@ function desenharMostradorPequeno(ctx, x, y, m, modo) {
     ctx.strokeStyle = '#7d8f73';
     ctx.stroke();
     if (m.linhas) {
+      const passo = m.linhas.length > 3 ? 12 : 16;
+      const fonte = m.linhas.length > 3 ? 11.5 : 13;
       m.linhas.forEach((l, i) => {
-        const yy = y + 22 + 2 + 16 * (i + 0.5);
-        ctx.font = 'bold 12px Nunito, system-ui, sans-serif';
+        const yy = y + 22 + 2 + passo * (i + 0.5);
+        ctx.font = `bold ${m.linhas.length > 3 ? 11 : 12}px Nunito, system-ui, sans-serif`;
         ctx.fillStyle = l.cor ?? '#1b2a1b';
         ctx.textAlign = 'left';
         ctx.fillText(l.rotulo, x + 9, yy);
-        ctx.font = 'bold 13px Nunito, system-ui, sans-serif';
+        ctx.font = `bold ${fonte}px Nunito, system-ui, sans-serif`;
         ctx.fillStyle = '#1b2a1b';
         ctx.textAlign = 'right';
         ctx.fillText(l.valor, x + w - 9, yy);
