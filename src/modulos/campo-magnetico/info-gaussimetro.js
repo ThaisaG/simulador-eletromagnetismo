@@ -2,12 +2,17 @@
  * Texto da janela "Mais informações" (ⓘ) do gaussímetro, em HTML.
  * Os títulos aparecem em negrito.
  */
-export const TEXTO_GAUSSIMETRO = `
+import { cite, citadasEm, htmlReferencias } from '../../referencias.js';
+
+const CORPO = `
 <h2 id="titulo-info">O que é o gaussímetro?</h2>
 <p>É o instrumento que mede a intensidade do campo magnético. Também é chamado de teslâmetro ou magnetômetro. O nome vem do matemático e físico alemão Carl Friedrich Gauss, que estudou o magnetismo da Terra no século XIX.</p>
 
 <h2>Como ele funciona?</h2>
-<p>Na ponta da sonda existe um sensor Hall: uma pequena placa por onde passa uma corrente elétrica. Quando há um campo magnético, a força magnética empurra as cargas em movimento para um dos lados da placa. Isso cria uma pequena tensão elétrica entre as laterais, chamada tensão Hall, que é proporcional ao campo. O aparelho mede essa tensão e mostra o valor do campo no visor.</p>
+<p>Na ponta da sonda existe um sensor Hall: uma pequena placa por onde passa uma corrente elétrica. Quando há um campo magnético, a força magnética empurra as cargas em movimento para um dos lados da placa. Isso cria uma pequena tensão elétrica entre as laterais, chamada tensão Hall, que é proporcional ao campo. O aparelho mede essa tensão e mostra o valor do campo no visor ${cite('halliday2016')}.</p>
+
+<h2>Dá para medir com o celular?</h2>
+<p>Sim. Quase todo celular tem um sensor de campo magnético (o magnetômetro, usado pela bússola do aparelho). Com um aplicativo que mostra a leitura desse sensor, dá para medir o campo de um ímã pequeno a várias distâncias e ver como ele diminui rápido ao se afastar, como no simulador ${cite('arribas2015')}.</p>
 
 <h2>Atenção à posição da sonda</h2>
 <p>O sensor mede a parte do campo que atravessa a placa. Por isso, girar a sonda muda a leitura, mesmo sem mudar de lugar.</p>
@@ -31,3 +36,5 @@ export const TEXTO_GAUSSIMETRO = `
   <li>Aparelho de ressonância magnética: de 1,5 a 3 T.</li>
 </ul>
 `;
+
+export const TEXTO_GAUSSIMETRO = `${CORPO}${htmlReferencias(citadasEm(CORPO), { titulo: 'h2' })}\n`;

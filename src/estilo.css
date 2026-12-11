@@ -2037,6 +2037,25 @@ button:disabled {
   padding-top: 4px;
 }
 
+/* referências bibliográficas no fim dos painéis (ABNT: alinhadas à esquerda,
+   com uma linha em branco entre elas) */
+.titulo-referencias {
+  margin-top: 12px;
+}
+
+.referencias,
+.calculo-corpo ul.referencias,
+.texto-info ul.referencias {
+  list-style: none;
+  padding-left: 0;
+  font-size: 0.85em;
+  text-align: left;
+}
+
+.referencias li {
+  margin-bottom: 8px;
+}
+
 @media (max-width: 520px) {
   /* no celular, o painel fica embaixo, deixando a sonda à vista em cima */
   .painel-calculo {

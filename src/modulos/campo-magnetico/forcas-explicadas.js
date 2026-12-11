@@ -12,6 +12,7 @@ import { campoTotal } from './fisica.js';
 import { ehCorrente, montarFontes, nomeDaFonte } from './fontes.js';
 import { ehPedaco } from './imas.js';
 import { nomeDoPedaco } from './quebrar.js';
+import { cite, citadasEm, htmlReferencias } from '../../referencias.js';
 
 /** Nome curto do objeto, numerado quando há outros com o mesmo nome. */
 export function nomeDoObjeto(obj, objetos) {
@@ -104,32 +105,35 @@ export function textosDasForcas(dados, objetos) {
   };
 }
 
-export const TEXTO_FORCAS_BASICO = `
-<p>Cada ímã sente o campo magnético criado pelos outros ímãs e correntes. Esse campo faz duas coisas: gira o ímã até o polo norte dele se alinhar com o campo (<strong>torque</strong>) e o puxa ou empurra (<strong>força</strong>).</p>
-<p>A força depende de como o campo muda de um lugar para outro: num campo igual em todo lugar, o ímã só gira, sem ser puxado.</p>
-<p>Entre dois ímãs pequenos, a força diminui muito rápido com a distância: dobrando a distância, ela fica cerca de <strong>16 vezes menor</strong>.</p>
+const CORPO_FORCAS_BASICO = `
+<p>Cada ímã sente o campo magnético criado pelos outros ímãs e correntes. Esse campo faz duas coisas: gira o ímã até o polo norte dele se alinhar com o campo (<strong>torque</strong>) e o puxa ou empurra (<strong>força</strong>) ${cite('griffiths2011', 'nussenzveig2015', 'halliday2016')}.</p>
+<p>A força depende de como o campo muda de um lugar para outro: num campo igual em todo lugar, o ímã só gira, sem ser puxado ${cite('griffiths2011', 'nussenzveig2015', 'halliday2016')}.</p>
+<p>Entre dois ímãs pequenos, a força diminui muito rápido com a distância: dobrando a distância, ela fica cerca de <strong>16 vezes menor</strong> ${cite('yung1998')}.</p>
 <p>A <strong>seta roxa</strong> mostra a força magnética total; quando os ímãs estão encostados, a seta continua aparecendo porque eles estão sendo puxados um contra o outro, mas a força de contato (que não é desenhada) os segura no lugar.</p>
 `;
 
-export const TEXTO_FORCAS_AVANCADO = `
-<p><strong>1. Cada ímã vira uma fileira de pequenos ímãs.</strong> Para calcular as forças, cada ímã é dividido em dipolos magnéticos de cerca de <strong>1 cm</strong>: a barra, ao longo do comprimento (uma barra de 8 cm vira 8 dipolos); o disco é um dipolo só; a ferradura, uma cadeia de dipolos que acompanha a curva, do polo S ao polo N. O momento magnético m do ímã (o controle "Força", em A·m²) é repartido entre eles. Assim, perto das pontas, o campo se parece com o de dois polos, e não com o de um ponto só.</p>
-<p><strong>2. Energia de cada par de dipolos.</strong> Para um dipolo a de um ímã e um dipolo b de outro ímã:</p>
+const CORPO_FORCAS_AVANCADO = `
+<p><strong>1. Cada ímã vira uma fileira de pequenos ímãs.</strong> Para calcular as forças, cada ímã é dividido em dipolos magnéticos de cerca de <strong>1 cm</strong>: a barra, ao longo do comprimento (uma barra de 8 cm vira 8 dipolos); o disco é um dipolo só; a ferradura, uma cadeia de dipolos que acompanha a curva, do polo S ao polo N. O momento magnético m do ímã (o controle "Força", em A·m²) é repartido entre eles. Assim, perto das pontas, o campo se parece com o de dois polos, e não com o de um ponto só. Essa é a ideia da magnetização: um ímã é um conjunto de muitíssimos dipolos atômicos, organizados em regiões chamadas domínios magnéticos, que num ímã apontam quase todas para o mesmo lado ${cite('griffiths2011', 'halliday2016')}.</p>
+<p><strong>2. Energia de cada par de dipolos.</strong> Para um dipolo a de um ímã e um dipolo b de outro ímã ${cite('griffiths2011', 'nussenzveig2015')}:</p>
 <p class="formula bloco">U = −m<sub>a</sub> · B<sub>b</sub>(r<sub>a</sub>)</p>
 <p>em que B<sub>b</sub> é o campo do dipolo b no lugar do dipolo a, com uma <strong>suavização ε</strong>:</p>
 <p class="formula bloco">B = (μ0/4π) · [ 3(m·r) r / s⁵ − m / s³ ],  com s² = r² + ε²</p>
 <p>(r é o vetor que vai do dipolo b até o ponto; μ0 = 4π × 10⁻⁷ T·m/A). Longe (r muito maior que ε), é a fórmula exata do dipolo. O valor de ε é cerca de metade do tamanho do pedacinho: entre 4 mm e 9 mm, conforme o ímã.</p>
-<p class="calculo-eixos">A suavização ε é uma aproximação do modelo: imita o fato de que ímãs reais não são pontos e evita forças infinitas quando eles se encostam.</p>
-<p><strong>3. Força: F = −∇U.</strong> O gradiente é calculado numericamente, por diferenças centrais: o simulador move o dipolo um pouquinho (h = 1 µm) para cada lado e vê quanto a energia muda:</p>
+<p class="calculo-eixos">A suavização ε é uma aproximação do modelo: imita o fato de que ímãs reais não são pontos e evita forças infinitas quando eles se encostam. É a mesma técnica (em inglês, <em>softening</em>) usada nas simulações de muitos corpos, como as de aglomerados de estrelas ${cite('aarseth2003')}.</p>
+<p><strong>3. Força: F = −∇U</strong> ${cite('griffiths2011', 'nussenzveig2015')}. O gradiente é calculado numericamente, por diferenças centrais ${cite('press2007')}: o simulador move o dipolo um pouquinho (h = 1 µm) para cada lado e vê quanto a energia muda:</p>
 <p class="formula bloco">Fx ≈ −[U(x + h) − U(x − h)] / (2h)<br>Fy ≈ −[U(y + h) − U(y − h)] / (2h)</p>
 <p>Somando todos os pares de dipolos, tem-se a força de um ímã sobre o outro.</p>
-<p><strong>4. Torque: τ = m × B + r × F.</strong> Em cada dipolo, o primeiro termo gira o dipolo para se alinhar com o campo; o segundo aparece porque uma força num dipolo fora do centro de massa também faz o ímã girar (r vai do centro de massa até o dipolo). No plano, só a componente z conta:</p>
+<p><strong>4. Torque: τ = m × B + r × F.</strong> Em cada dipolo ${cite('griffiths2011', 'nussenzveig2015')}, o primeiro termo gira o dipolo para se alinhar com o campo; o segundo aparece porque uma força num dipolo fora do centro de massa também faz o ímã girar (r vai do centro de massa até o dipolo). No plano, só a componente z conta:</p>
 <p class="formula bloco">τ = (mx·By − my·Bx) + (rx·Fy − ry·Fx)</p>
-<p><strong>5. 3ª lei de Newton.</strong> Como U depende só da posição de um dipolo em relação ao outro, a força de A sobre B é exatamente o oposto da força de B sobre A. O simulador calcula a força uma vez por par e aplica a oposta no outro ímã.</p>
+<p><strong>5. 3ª lei de Newton.</strong> A força entre dois dipolos nem sempre aponta ao longo da linha que os liga (não é uma força central), mas ainda obedece à 3ª lei ${cite('edwards2017')}. Como U depende só da posição de um dipolo em relação ao outro, a força de A sobre B é exatamente o oposto da força de B sobre A. O simulador calcula a força uma vez por par e aplica a oposta no outro ímã.</p>
 <p><strong>6. O próprio ímã não conta.</strong> Só entram pares de dipolos de ímãs <em>diferentes</em>: um ímã não sofre força nem torque do seu próprio campo.</p>
-<p><strong>7. Correntes.</strong> Fios, espiras e solenoides ficam parados; o campo deles (calculado pela lei de Biot–Savart) age sobre os dipolos do ímã do mesmo jeito: F = ∇(m·B) e τ = m × B.</p>
+<p><strong>7. Correntes.</strong> Fios, espiras e solenoides ficam parados; o campo deles (calculado pela lei de Biot–Savart) age sobre os dipolos do ímã do mesmo jeito: F = ∇(m·B) e τ = m × B ${cite('griffiths2011', 'nussenzveig2015')}.</p>
 <p><strong>8. O campo da Terra é desconsiderado.</strong> Ele é praticamente uniforme (não puxa nem empurra) e fraco: o torque dele num ímã de 1 A·m² é de no máximo cerca de 0,00005 N·m, menor que o atrito da mesa. Por isso ele só age nas bússolas (e no gaussímetro, se você quiser), não no movimento dos ímãs.</p>
 <p><strong>Por que 16 vezes?</strong> Entre dois dipolos alinhados, a força é</p>
 <p class="formula bloco">F = (μ0/4π) · 6 m1 m2 / r⁴</p>
-<p>Dobrando r, F fica 2⁴ = 16 vezes menor: o campo cai com r³, e a força depende de quanto o campo muda de um ponto para outro, que cai com r⁴.</p>
+<p>Dobrando r, F fica 2⁴ = 16 vezes menor: o campo cai com r³, e a força depende de quanto o campo muda de um ponto para outro, que cai com r⁴ ${cite('yung1998')}.</p>
 <p><strong>O que a seta mostra.</strong> A seta roxa sai do centro de massa do ímã e mostra a força magnética total (a soma da tabela acima); o pequeno arco mostra o torque. A força de contato e o atrito com a mesa não são desenhados.</p>
 `;
+
+export const TEXTO_FORCAS_BASICO = `${CORPO_FORCAS_BASICO}${htmlReferencias(citadasEm(CORPO_FORCAS_BASICO))}\n`;
+export const TEXTO_FORCAS_AVANCADO = `${CORPO_FORCAS_AVANCADO}${htmlReferencias(citadasEm(CORPO_FORCAS_AVANCADO))}\n`;
