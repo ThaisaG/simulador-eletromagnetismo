@@ -7,6 +7,8 @@ import {
   modoDeExibicao,
   salvarPreferencia,
   versaoAtual,
+  outraVersao,
+  preferenciaPara,
 } from '../src/versao.js';
 import { criarRitmo, diferencaDeAngulo, geometriaDosDedos, limitarCentro, zoomDaPinca } from '../src/tela.js';
 import { partesDoMostrador, tamanhoDoMostrador, MOSTRADOR_PX } from '../src/modulos/campo-magnetico/desenho.js';
@@ -31,7 +33,7 @@ describe('Versão para celular ou computador', () => {
     expect(lerPreferencia(a)).toBe('celular');
     salvarPreferencia('computador', a);
     expect(lerPreferencia(a)).toBe('computador');
-    salvarPreferencia('auto', a); // "Automático" desfaz a escolha
+    salvarPreferencia('auto', a); // voltar à versão do aparelho desfaz a escolha
     expect(lerPreferencia(a)).toBe('auto');
     expect(a.getItem('simulador-versao')).toBeNull();
   });
@@ -64,6 +66,17 @@ describe('Versão para celular ou computador', () => {
     // a escolha manual vale em qualquer tela
     expect(versaoAtual('celular', 1280, 800)).toBe('celular');
     expect(versaoAtual('computador', 360, 740)).toBe('computador');
+  });
+
+  it('o botão leva à outra versão; voltar à versão do aparelho desfaz a escolha', () => {
+    expect(outraVersao('celular')).toBe('computador');
+    expect(outraVersao('computador')).toBe('celular');
+    // num celular: "Versão para computador" fica salva; "Versão para celular" volta ao automático
+    expect(preferenciaPara('computador', 390, 844)).toBe('computador');
+    expect(preferenciaPara('celular', 390, 844)).toBe('auto');
+    // num computador: o contrário
+    expect(preferenciaPara('celular', 1920, 1080)).toBe('celular');
+    expect(preferenciaPara('computador', 1920, 1080)).toBe('auto');
   });
 
   it('como a página é montada', () => {

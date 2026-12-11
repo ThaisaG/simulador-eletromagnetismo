@@ -3,8 +3,8 @@
  *
  * Por padrão ("Automático"), a versão segue o tamanho da tela: as regras
  * de CSS e o código das cenas usam a largura e a altura da janela. A pessoa
- * pode forçar uma das versões pelo botão 📱/💻 no topo de todas as telas; a
- * escolha fica salva no aparelho.
+ * pode trocar de versão pelo botão "📱 Versão para celular" / "💻 Versão para
+ * computador" no topo de todas as telas; a escolha fica salva no aparelho.
  *  - "Versão para celular" num computador: o simulador aparece numa moldura
  *    da largura de um celular, no meio da tela (para o professor ver
  *    exatamente o que os alunos veem). Num celular, nada muda.
@@ -78,80 +78,49 @@ export function versaoAtual(preferencia, largura, altura) {
 
 const ICONE = { celular: '📱', computador: '💻' };
 
-/** Botão 📱/💻 com o menu de escolha (vai no topo de todas as telas). */
+/** A outra versão: o botão leva até ela. */
+export const outraVersao = (atual) => (atual === 'celular' ? 'computador' : 'celular');
+
+/**
+ * Preferência a salvar ao trocar para `alvo`: se for a versão natural do
+ * aparelho (celular num celular, computador num computador), volta ao
+ * automático; senão, fica salva.
+ */
+export function preferenciaPara(alvo, larguraTela, alturaTela) {
+  const natural = aparelhoCelular(larguraTela, alturaTela) ? 'celular' : 'computador';
+  return alvo === natural ? 'auto' : alvo;
+}
+
+/** Botão do topo de todas as telas, com o nome da versão para a qual ele leva. */
 export function htmlBotaoVersao() {
   return `
     <div class="versao">
-      <button type="button" class="botao-versao" data-acao="versao" aria-expanded="false" aria-haspopup="true">
-        <span class="icone-versao" aria-hidden="true"></span><span class="somente-leitor" data-saida="versao"></span>
+      <button type="button" class="botao-versao" data-acao="versao">
+        <span class="icone-versao" aria-hidden="true"></span><span class="nome-versao" data-saida="versao"></span>
       </button>
-      <div class="menu-versao" role="menu" hidden>
-        <p class="titulo-menu-versao">Versão do simulador</p>
-        ${Object.entries(VERSOES)
-          .map(
-            ([v, nome]) =>
-              `<button type="button" role="menuitemradio" class="item-versao" data-versao="${v}" aria-checked="false"><span class="marca-versao" aria-hidden="true"></span>${v === 'auto' ? '⚙️' : ICONE[v]} ${nome}</button>`,
-          )
-          .join('')}
-        <p class="nota-versao" data-saida="nota-versao"></p>
-      </div>
     </div>`;
 }
 
 /**
- * Liga o botão de versão de uma tela. `aoEscolher(v)` é chamado com a nova
- * preferência (por padrão, salva e recarrega a página de cima).
- * Devolve uma função que desliga os eventos.
+ * Liga o botão de versão de uma tela: um toque troca para a outra versão.
+ * `aoEscolher(v)` é chamado com a nova preferência (por padrão, salva e
+ * recarrega a página de cima). Devolve uma função que desliga os eventos.
  */
 export function ligarBotaoVersao(caixa, aoEscolher = escolherVersao) {
   const botao = caixa.querySelector('.botao-versao');
-  const menu = caixa.querySelector('.menu-versao');
+  let alvo = 'computador';
   const atualizar = () => {
-    const pref = lerPreferencia();
-    const atual = versaoAtual(pref, window.innerWidth, window.innerHeight);
-    caixa.querySelector('.icone-versao').textContent = ICONE[atual];
-    const texto = `${VERSOES[atual]}${pref === 'auto' ? ' (automático)' : ''}. Trocar a versão do simulador`;
-    caixa.querySelector('[data-saida="versao"]').textContent = texto;
-    botao.title = texto;
-    for (const item of menu.querySelectorAll('[data-versao]')) {
-      item.setAttribute('aria-checked', String(item.dataset.versao === pref));
-    }
-    caixa.querySelector('[data-saida="nota-versao"]').textContent =
-      pref === 'auto'
-        ? `Automático: a versão segue o tamanho da tela (agora: ${VERSOES[atual].toLowerCase()}).`
-        : 'A escolha fica salva neste aparelho. Escolha "Automático" para desfazer.';
+    alvo = outraVersao(versaoAtual(lerPreferencia(), window.innerWidth, window.innerHeight));
+    caixa.querySelector('.icone-versao').textContent = ICONE[alvo];
+    caixa.querySelector('[data-saida="versao"]').textContent = VERSOES[alvo];
+    botao.title = `Trocar para a ${VERSOES[alvo].toLowerCase()}`;
   };
-  const abrir = (aberto) => {
-    menu.hidden = !aberto;
-    botao.setAttribute('aria-expanded', String(aberto));
-    if (aberto) atualizar();
-  };
-  const aoClicar = (ev) => {
-    const item = ev.target.closest('[data-versao]');
-    if (item) {
-      abrir(false);
-      if (item.dataset.versao !== lerPreferencia()) aoEscolher(item.dataset.versao);
-      return;
-    }
-    if (ev.target.closest('.botao-versao')) abrir(menu.hidden);
-  };
-  const aoTocarFora = (ev) => {
-    if (!menu.hidden && !caixa.contains(ev.target)) abrir(false);
-  };
-  const aoTeclar = (ev) => {
-    if (ev.key === 'Escape' && !menu.hidden) {
-      abrir(false);
-      botao.focus();
-    }
-  };
-  caixa.addEventListener('click', aoClicar);
-  document.addEventListener('pointerdown', aoTocarFora);
-  document.addEventListener('keydown', aoTeclar);
+  const aoClicar = () => aoEscolher(preferenciaPara(alvo, screen.width, screen.height));
+  botao.addEventListener('click', aoClicar);
   window.addEventListener('resize', atualizar);
   atualizar();
   return () => {
-    document.removeEventListener('pointerdown', aoTocarFora);
-    document.removeEventListener('keydown', aoTeclar);
+    botao.removeEventListener('click', aoClicar);
     window.removeEventListener('resize', atualizar);
   };
 }
@@ -207,7 +176,7 @@ function montarMoldura(raiz) {
           </select>
         </label>
         <button type="button" class="botao pequeno secundario" data-acao="girar-moldura" aria-pressed="false">⟳ Deitar o celular</button>
-        <button type="button" class="botao pequeno" data-acao="sair-moldura">💻 Sair da versão para celular</button>
+        <button type="button" class="botao pequeno" data-acao="sair-moldura">💻 Versão para computador</button>
       </div>
       <div class="moldura-celular">
         <iframe title="Simulador na versão para celular"></iframe>

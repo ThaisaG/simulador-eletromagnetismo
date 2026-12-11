@@ -2195,24 +2195,32 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
+  gap: 6px;
   height: 34px; /* não aumenta a barra de cima no computador */
-  padding: 0;
-  font-size: 1.1rem;
-  line-height: 1;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  color: var(--azul);
   background: #fff;
   border: 2px solid var(--azul);
   border-radius: 10px;
   cursor: pointer;
 }
 
-.botao-versao[aria-expanded='true'] {
+.botao-versao:hover {
   background: #e8eef7;
 }
 
 .botao-versao:focus-visible {
   outline: 3px solid var(--destaque);
   outline-offset: 2px;
+}
+
+.icone-versao {
+  font-size: 1.1rem;
 }
 
 /* na página inicial, no canto de cima da faixa azul */
@@ -2226,71 +2234,6 @@ button:disabled {
 .cabecalho .botao-versao {
   background: rgba(255, 255, 255, 0.95);
   border-color: #b5d4f4;
-}
-
-.menu-versao {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: max-content;
-  max-width: min(300px, calc(100vw - 16px));
-  padding: 6px;
-  background: #fff;
-  border: 2px solid var(--azul);
-  border-radius: 10px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
-}
-
-.menu-versao[hidden] {
-  display: none;
-}
-
-.titulo-menu-versao {
-  margin: 2px 8px 4px;
-  font-weight: 700;
-  color: var(--azul);
-}
-
-.item-versao {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 6px 10px;
-  text-align: left;
-  font-size: 1rem;
-  color: var(--texto);
-  background: none;
-  border: 0;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.item-versao:hover {
-  background: #f2f6fb;
-}
-
-.marca-versao {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  border: 2px solid var(--azul);
-  border-radius: 50%;
-}
-
-.item-versao[aria-checked='true'] .marca-versao {
-  background: radial-gradient(circle, var(--azul) 0 45%, #fff 50%);
-}
-
-.nota-versao {
-  max-width: 260px;
-  margin: 4px 8px 2px;
-  font-size: 0.8rem;
-  color: var(--suave);
 }
 
 /* Moldura de celular (versão para celular vista num computador) */
@@ -2511,8 +2454,20 @@ button:disabled {
 
   /* alvos de toque de pelo menos 44 px */
   .botao-versao {
-    width: 44px;
     height: 44px;
+    padding: 0 6px;
+    gap: 4px;
+    font-size: 0.7rem;
+    white-space: normal;
+    text-align: left;
+  }
+  /* "Versão para" / "computador": duas linhas curtas, para caber no topo */
+  .nome-versao {
+    max-width: 11ch;
+  }
+  /* no celular, só o nome: o ícone tiraria espaço do título da tela */
+  .icone-versao {
+    display: none;
   }
   .fechar,
   .botao-painel,

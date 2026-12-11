@@ -26,7 +26,7 @@ const raiz = document.getElementById('app');
 let desmontar = null;
 let desligarVersao = null;
 
-/** Põe o botão 📱/💻 (versão para celular ou computador) no topo da tela. */
+/** Põe o botão "Versão para celular" / "Versão para computador" no topo da tela. */
 function colocarBotaoVersao() {
   const topo = raiz.querySelector('.barra-topo, .cabecalho');
   if (!topo) return;
