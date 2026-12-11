@@ -10,7 +10,7 @@
  * Como o simulador é 2D, trabalhamos no plano que contém o vetor m.
  * O campo das correntes (fio, espira, solenoide) está em biot-savart.js.
  */
-import { somarEspira, somarFio, somarSolenoide } from './biot-savart.js';
+import { somarEspira, somarFio, somarFioDeitado, somarSolenoide } from './biot-savart.js';
 
 /** Permeabilidade magnética do vácuo, em T·m/A. */
 export const MU0 = 4 * Math.PI * 1e-7;
@@ -104,10 +104,12 @@ export function campoTerra(microtesla, anguloNorte = -Math.PI / 2) {
  *          fios?: Array<{x:number,y:number,i:number,raio:number}>,
  *          espiras?: Array<{x:number,y:number,ux:number,uy:number,a:number,i:number}>,
  *          solenoides?: Array<object>,
+ *          fiosDeitados?: Array<object>,
  *          uniforme?: {bx:number, by:number}}} fontes
  * @param {number} x posição em metros
  * @param {number} y posição em metros
- * @returns {{bx:number, by:number}} em tesla
+ * @returns {{bx:number, by:number, bz?:number}} em tesla (bz, perpendicular
+ *   à tela e entrando nela, só quando há fios deitados)
  */
 export function campoTotal(fontes, x, y) {
   const saida = {
@@ -124,6 +126,13 @@ export function campoTotal(fontes, x, y) {
   if (es) for (let i = 0; i < es.length; i++) somarEspira(es[i], x, y, saida);
   const ss = fontes.solenoides;
   if (ss) for (let i = 0; i < ss.length; i++) somarSolenoide(ss[i], x, y, saida);
+  // fios deitados acima da mesa: também têm componente perpendicular à tela
+  // (saida.bz, z entrando na tela); só existe quando há fios deitados
+  const fd = fontes.fiosDeitados;
+  if (fd?.length) {
+    saida.bz = 0;
+    for (let i = 0; i < fd.length; i++) somarFioDeitado(fd[i], x, y, saida);
+  }
   return saida;
 }
 

@@ -9,7 +9,9 @@
  *
  * Convenção dos eixos mostrada ao estudante: x para a direita, y para
  * cima. Internamente (como no canvas), y cresce para baixo; por isso o
- * sinal de y é trocado aqui, antes de mostrar.
+ * sinal de y é trocado aqui, antes de mostrar. Com fios deitados, há também
+ * Bz, perpendicular à tela: positivo SAINDO da tela (⊙), o que completa os
+ * eixos da mão direita (internamente, z entra na tela; o sinal é trocado).
  */
 import { campoTotal } from './fisica.js';
 import { ehCorrente, montarFontes, nomeDaFonte } from './fontes.js';
@@ -84,6 +86,9 @@ export function decomporCampo(separadas, x, y) {
   const parcelas = [];
   let bx = 0;
   let by = 0;
+  let bz = 0;
+  // só com fios deitados o campo sai do plano da tela
+  const comBz = separadas.some((s) => s.tipo === 'fioDeitado');
   for (const s of separadas) {
     const c = campoTotal(s.fontes, x, y);
     const p = {
@@ -94,11 +99,15 @@ export function decomporCampo(separadas, x, y) {
       bx: c.bx,
       by: -c.by, // y para cima
     };
+    if (comBz) {
+      p.bz = c.bz ? -c.bz : 0; // z saindo da tela
+      bz += p.bz;
+    }
     parcelas.push(p);
     bx += p.bx;
     by += p.by;
   }
-  return { parcelas, total: { bx, by } };
+  return { parcelas, total: comBz ? { bx, by, bz } : { bx, by } };
 }
 
 /**
@@ -110,7 +119,9 @@ export function decomporCampo(separadas, x, y) {
  */
 export function medirNaSonda(separadas, x, y, angulo, eixos = 'tela') {
   const d = decomporCampo(separadas, x, y);
-  const leitura = leituraNosEixos({ bx: d.total.bx, by: -d.total.by }, angulo, eixos);
+  const interno = { bx: d.total.bx, by: -d.total.by };
+  if (d.total.bz !== undefined) interno.bz = -d.total.bz;
+  const leitura = leituraNosEixos(interno, angulo, eixos);
   return { ...d, leitura };
 }
 
@@ -139,26 +150,35 @@ export function textosDoCalculo(medida, unidade, angulo, eixos = 'tela') {
     distancia: p.distancia === null ? '—' : `${formatoCm.format(p.distancia * 100)} cm`,
     bx: f(p.bx),
     by: f(p.by),
+    ...(p.bz !== undefined && { bz: f(p.bz) }),
   }));
   const { total, leitura } = medida;
+  const temBz = total.bz !== undefined;
   const nbx = numero(total.bx * T_PARA_UT, unidade);
   const nby = numero(total.by * T_PARA_UT, unidade);
   const visor = {
     bx: formatarCampo(leitura.bx, unidade),
     by: formatarCampo(leitura.by, unidade),
+    ...(temBz && { bz: formatarCampo(leitura.bz, unidade) }),
     b: formatarCampo(leitura.b, unidade),
   };
   const nulo = total.bx === 0 && total.by === 0;
+  const modulo = temBz
+    ? `|B| = √(Bx² + By² + Bz²) = √(${entreParenteses(nbx)}² + ${entreParenteses(nby)}² + ${entreParenteses(numero(total.bz * T_PARA_UT, unidade))}²) ${simbolo} = ${visor.b}`
+    : `|B| = √(Bx² + By²) = √(${entreParenteses(nbx)}² + ${entreParenteses(nby)}²) ${simbolo} = ${visor.b}`;
   // ponta da sonda: (sen a, −cos a) nos eixos internos → ângulo φ = 90° − a
   let phi = Math.PI / 2 - angulo;
   phi = Math.atan2(Math.sin(phi), Math.cos(phi));
   return {
     linhas,
-    total: { bx: f(total.bx), by: f(total.by) },
-    modulo: `|B| = √(Bx² + By²) = √(${entreParenteses(nbx)}² + ${entreParenteses(nby)}²) ${simbolo} = ${visor.b}`,
+    total: { bx: f(total.bx), by: f(total.by), ...(temBz && { bz: f(total.bz) }) },
+    temBz,
+    modulo,
     direcao: nulo
-      ? 'Campo nulo: não há direção.'
-      : `θ = ${graus(Math.atan2(total.by, total.bx))} (a partir do eixo x, no sentido anti-horário)`,
+      ? temBz && total.bz !== 0
+        ? 'Sem componente no plano da tela: o campo é só perpendicular a ela.'
+        : 'Campo nulo: não há direção.'
+      : `θ = ${graus(Math.atan2(total.by, total.bx))} (a partir do eixo x, no sentido anti-horário${temBz ? ', só a parte no plano da tela' : ''})`,
     // conversão para os eixos da sonda: só com eles escolhidos e a sonda girada
     sonda: eixos === 'sonda' && !sondaDePe(angulo) ? { phi: graus(phi) } : null,
     eixos: `${EIXOS_VISOR[eixos].nome} (${EIXOS_VISOR[eixos].descricao})`,

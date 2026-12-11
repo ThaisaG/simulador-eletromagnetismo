@@ -91,25 +91,46 @@ export const EIXOS_VISOR = {
  * @param {'tela'|'sonda'} eixos
  */
 export function leituraNosEixos(campo, angulo, eixos = 'tela') {
-  if (eixos === 'sonda') return leituraDaSonda(campo, angulo);
-  const bx = campo.bx * T_PARA_UT;
-  const by = -campo.by * T_PARA_UT; // y para cima
-  return { bx, by, b: Math.hypot(bx, by) };
+  let leitura;
+  if (eixos === 'sonda') leitura = leituraDaSonda(campo, angulo);
+  else {
+    const bx = campo.bx * T_PARA_UT;
+    const by = -campo.by * T_PARA_UT; // y para cima
+    leitura = { bx, by, b: Math.hypot(bx, by) };
+  }
+  return comBz(leitura, campo);
+}
+
+/**
+ * Com fios deitados, o campo tem também a componente perpendicular à tela.
+ * O visor mostra Bz positivo SAINDO da tela (⊙): com x para a direita e y
+ * para cima, z sai da tela (eixos da mão direita). Girar a sonda no plano
+ * da tela não muda Bz. |B| passa a ser √(Bx² + By² + Bz²).
+ * `campo.bz` vem dos eixos internos (z entrando na tela).
+ */
+function comBz(leitura, campo) {
+  if (campo.bz === undefined) return leitura;
+  const bz = -campo.bz * T_PARA_UT;
+  return { ...leitura, bz, b: Math.hypot(leitura.bx, leitura.by, bz) };
 }
 
 /**
  * "Dipolo ideal" equivalente a cada fonte, para a curva teórica:
  *  - ímãs, espiras e solenoides: um dipolo pontual no centro
  *    (B ∝ 1/r³, a fórmula dos livros);
- *  - fio: o fio reto e infinito (B = μ0·I/2πr, já exato).
- * Devolve { dipolos: [{x, y, mx, my}], fios: [{x, y, i, raio}] }.
+ *  - fio: o fio reto e infinito (B = μ0·I/2πr, já exato);
+ *  - fio deitado: o próprio segmento (o resultado de Biot–Savart já é exato).
+ * Devolve { dipolos: [{x, y, mx, my}], fios: [{x, y, i, raio}], fiosDeitados }.
  */
 export function fontesTeoricas(objetos, uniforme = null) {
   const dipolos = [];
   const fios = [];
+  const fiosDeitados = [];
   for (const o of objetos) {
     if (o.tipo === 'fio') {
       fios.push({ x: o.x, y: o.y, i: o.sentido * o.corrente, raio: 0 });
+    } else if (o.tipo === 'fioDeitado') {
+      fiosDeitados.push(...montarFontes([o]).fiosDeitados);
     } else if (ehCorrente(o.tipo)) {
       // momento magnético de N voltas: m = N·I·área
       const raio = o.tipo === 'espira' ? ESPIRA.raio : SOLENOIDE.raio;
@@ -131,7 +152,7 @@ export function fontesTeoricas(objetos, uniforme = null) {
       dipolos.push(...dipolosDoIma(o));
     }
   }
-  return { dipolos, polos: [], fios, espiras: [], solenoides: [], uniforme };
+  return { dipolos, polos: [], fios, espiras: [], solenoides: [], fiosDeitados, uniforme };
 }
 
 /**
@@ -164,10 +185,11 @@ export function medirAoLongoDaLinha(objetos, a, b, opcoes = {}) {
     }
     const bs = campoTotal(simulado, x, y);
     const bt = campoTotal(teorico, x, y);
-    const btMod = Math.hypot(bt.bx, bt.by) * T_PARA_UT;
+    // |B| em 3D (com fios deitados, o campo tem a componente perpendicular à tela)
+    const btMod = Math.hypot(bt.bx, bt.by, bt.bz ?? 0) * T_PARA_UT;
     pontos.push({
       d,
-      b: Math.hypot(bs.bx, bs.by) * T_PARA_UT,
+      b: Math.hypot(bs.bx, bs.by, bs.bz ?? 0) * T_PARA_UT,
       bTeorico: Number.isFinite(btMod) ? btMod : null,
     });
   }
