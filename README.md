@@ -28,13 +28,22 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
 - **Vários ímãs**: use o menu **Adicionar** para colocar ímãs na tela (até 6).
   Há três tipos: **barra**, **ferradura** e **disco**.
 - **Controles de cada ímã**: toque (ou clique) num ímã para selecioná-lo. Aparece um
-  painel com a **força** do ímã, os botões de **girar** (↺ e ↻) e o botão
-  **Remover**. Para mover, arraste o ímã; para girar, arraste também a bolinha
-  redonda que aparece na frente do ímã selecionado.
+  painel compacto, logo acima (ou abaixo, ou ao lado) do objeto, sem cobri-lo: uma
+  barra de ícones — **girar** (↺ e ↻), **cortar**, **📌 fixar**, **🧲 juntar**,
+  **🔍 ver por dentro** e **🗑 remover** — e a **força** do ímã. O nome de cada
+  ícone aparece ao passar o mouse, ao focar pelo teclado ou com um toque longo no
+  celular (e é lido pelos leitores de tela). O painel pode ser arrastado pela
+  barra de título e some ao tocar numa área vazia ou ao apertar **Esc**. No
+  celular, vira uma faixa fina na parte de baixo da tela, que pode ser recolhida
+  (▾). Fios, espiras, solenoides, bússolas e gaussímetros têm painéis iguais.
+  Para mover, arraste o ímã; para girar, arraste também a bolinha redonda que
+  aparece na frente do ímã selecionado.
 - **Quebrar o ímã**: com um ímã selecionado (barra, ferradura ou disco), o
-  painel mostra os botões de corte. Ao lado de cada um, um pequeno desenho do ímã
-  com uma linha tracejada indica onde será o corte; ao passar o mouse (ou focar o
-  botão pelo teclado), a mesma linha tracejada aparece sobre o ímã na tela.
+  painel mostra os botões de corte, cada um com um pequeno desenho do ímã e uma
+  linha tracejada que indica onde será o corte; ao passar o mouse (ou focar o
+  botão pelo teclado), a mesma linha tracejada aparece sobre o ímã na tela. As
+  explicações (caixa amarela) fecham sozinhas depois de alguns segundos ou ao
+  tocar fora delas.
   - **Cortar atravessando os polos**: o corte é perpendicular à magnetização.
     Cada pedaço ganha um polo novo na face do corte (um N e um S frente a
     frente), e os pedaços se atraem.

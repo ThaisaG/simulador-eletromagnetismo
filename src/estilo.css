@@ -828,29 +828,6 @@ a.item-menu {
   transform-origin: left center;
 }
 
-/* Unidade do mostrador e "Mais informações", no painel do gaussímetro */
-.seletor-unidade {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-  font-weight: 600;
-}
-
-.seletor-unidade > span {
-  margin-right: 4px;
-}
-
-.seletor-unidade .botao.pequeno {
-  min-width: 44px;
-  min-height: 36px;
-  padding: 4px 8px;
-}
-
-.seletor-unidade [data-acao='info-gaussimetro'] {
-  margin-left: 6px;
-}
-
 /* Janela "Mais informações" */
 .janela-info {
   width: min(560px, calc(100vw - 24px));
@@ -1076,85 +1053,32 @@ a.item-menu {
   color: #6a1b9a;
 }
 
-/* Quebrar o ímã: botões do painel e aviso */
-.acoes-barra {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.acoes-barra .botao.pequeno {
+.fechar {
+  min-width: 36px;
   min-height: 36px;
-  padding: 4px 10px;
-}
-
-.acoes-barra.cortes {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-
-.acoes-barra .botao-corte {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  text-align: left;
-  line-height: 1.2;
-}
-
-.acoes-barra .botao-corte[hidden] {
-  display: none;
-}
-
-.icone-corte {
-  flex: none;
-  width: 44px;
-  height: 26px;
-}
-
-.rotulo-cortes {
-  grid-column: 1 / -1;
-  font-weight: 600;
-  font-size: 0.85rem;
-}
-
-/* no celular: rótulos curtos, uma linha por botão */
-@media (max-width: 520px) {
-  .acoes-barra.cortes {
-    gap: 4px 6px;
-  }
-  .acoes-barra .botao-corte {
-    min-height: 34px;
-    padding: 2px 8px 2px 4px;
-    white-space: nowrap;
-  }
-  .acoes-barra .botao-corte .icone-corte {
-    width: 36px;
-    height: 22px;
-  }
-}
-
-.acoes-barra .botao[aria-pressed='true'] {
-  background: var(--azul);
-  color: #fff;
+  border: 0;
+  background: transparent;
+  font-size: 1.1rem;
+  cursor: pointer;
 }
 
 .aviso-ima {
   position: absolute;
   left: 50%;
   bottom: 8px;
-  z-index: 2;
+  z-index: 3;
   transform: translateX(-50%);
   display: flex;
   align-items: flex-start;
-  gap: 6px;
-  width: min(560px, calc(100% - 16px));
-  padding: 8px 4px 8px 12px;
+  gap: 2px;
+  width: min(380px, calc(100% - 16px));
+  padding: 6px 2px 6px 10px;
   background: #fffde7;
-  border: 2px solid #f9a825;
+  border: 1.5px solid #f9a825;
   border-radius: 10px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
-  font-size: 0.95rem;
-  line-height: 1.4;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  font-size: 0.8rem;
+  line-height: 1.35;
 }
 
 .aviso-ima[hidden] {
@@ -1168,6 +1092,9 @@ a.item-menu {
 
 .aviso-ima .fechar {
   flex: none;
+  min-width: 32px;
+  min-height: 28px;
+  font-size: 0.95rem;
 }
 
 /* texto só para leitores de tela */
@@ -1266,16 +1193,6 @@ button:disabled {
     #fff;
 }
 
-/* o painel mostra só os controles do objeto selecionado */
-.painel-ima [hidden] {
-  display: none !important;
-}
-
-.nota-painel {
-  margin: 0;
-  font-size: 0.85rem;
-  color: #555;
-}
 
 /* Ícones das fontes de corrente */
 .icone-corrente {
@@ -1334,56 +1251,222 @@ button:disabled {
   box-sizing: border-box;
 }
 
-/* Painel com os controles do ímã selecionado, sobre a área da simulação */
+/*
+ * Painel do objeto selecionado: uma barra compacta, só de ícones (o nome de
+ * cada um aparece como dica), que flutua perto do objeto e pode ser
+ * arrastada pela barra de título. No celular, vira uma faixa embaixo.
+ */
 .painel-ima {
   position: absolute;
   top: 8px;
   left: 8px;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  max-width: calc(100% - 16px);
-  background: rgba(255, 255, 255, 0.96);
-  border: 2px solid var(--destaque);
+  gap: 2px;
+  width: max-content;
+  max-width: min(520px, calc(100% - 8px));
+  padding: 2px 6px 6px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1.5px solid var(--destaque);
   border-radius: 10px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  font-size: 0.8rem;
+  transition: opacity 0.15s;
 }
 
 .painel-ima[hidden] {
   display: none;
 }
 
+/* um objeto arrastado por baixo do painel continua visível */
+.painel-ima.afastado {
+  opacity: 0.25;
+  pointer-events: none;
+}
+
 .painel-topo {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
+  min-height: 26px;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
-.fechar {
-  min-width: 36px;
-  min-height: 36px;
+.painel-ima.movendo .painel-topo {
+  cursor: grabbing;
+}
+
+.painel-topo strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pegador {
+  color: #8a8a8a;
+  font-size: 0.75rem;
+  letter-spacing: -1px;
+}
+
+.painel-corpo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.painel-icones,
+.grupo-icones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+
+.botao-painel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 4px;
+  border: 1.5px solid var(--azul);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--azul);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.rotulo-grupo {
+  margin: 0 1px 0 3px;
+  color: #555;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.botao-painel.texto {
+  padding: 0 6px;
+  font-size: 0.75rem;
+}
+
+.botao-painel[aria-pressed='true'] {
+  background: var(--azul);
+  color: #fff;
+}
+
+.botao-painel:hover:not(:disabled) {
+  border-color: var(--destaque);
+}
+
+.botao-painel:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 1px;
+}
+
+/* (desativado: a dica aparece pelo painel, embaixo do botão) */
+.botao-painel:disabled {
+  pointer-events: none;
+}
+
+.botao-painel.sem-borda {
+  min-width: 28px;
+  height: 28px;
   border: 0;
   background: transparent;
-  font-size: 1.1rem;
-  cursor: pointer;
+  color: #333;
+  font-size: 0.95rem;
 }
 
-.painel-botoes {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.botao-painel.recolher {
+  display: none;
+}
+
+.perigo-painel {
+  border-color: #a4161a;
+  color: #a4161a;
+}
+
+.botao-corte .icone-corte {
+  width: 30px;
+  height: 18px;
+}
+
+.painel-ima .controle-deslizante {
+  gap: 4px;
+  font-size: 0.75rem;
 }
 
 .painel-ima .controle-deslizante input {
-  width: 110px;
+  width: 76px;
+}
+
+.painel-ima .controle-deslizante output {
+  min-width: 4.4em;
+}
+
+/* o painel mostra só os controles do objeto selecionado */
+.painel-ima [hidden] {
+  display: none !important;
+}
+
+.nota-painel {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.72rem;
+  color: #555;
+}
+
+/* Dica com o nome de um ícone do painel */
+.dica-icone {
+  position: absolute;
+  z-index: 4;
+  max-width: 240px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #1d2733;
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  pointer-events: none;
+}
+
+.dica-icone[hidden] {
+  display: none;
+}
+
+/* toque com o dedo: botões maiores, mais fáceis de acertar */
+@media (pointer: coarse) {
+  .botao-painel {
+    min-width: 40px;
+    height: 40px;
+  }
+  .botao-painel.sem-borda {
+    min-width: 40px;
+    height: 36px;
+  }
+  .painel-ima .controle-deslizante input {
+    height: 28px;
+  }
 }
 
 @media (max-width: 520px) {
   .aviso-ima {
-    font-size: 0.85rem;
+    font-size: 0.78rem;
     line-height: 1.35;
   }
   .barra-topo h1 {
@@ -1464,26 +1547,51 @@ button:disabled {
   .nota-painel {
     display: none;
   }
-  /* painel do ímã: largura toda, em duas linhas baixas */
+  /* painel do objeto: faixa fina na parte de baixo, que pode ser recolhida */
   .painel-ima {
-    top: 4px;
-    left: 4px;
-    right: 4px;
+    top: auto !important;
+    left: 0 !important;
+    right: 0;
+    bottom: 0;
+    width: auto;
     max-width: none;
-    gap: 2px;
-    padding: 4px 8px;
+    padding: 0 6px 4px;
+    border-width: 1.5px 0 0;
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.15);
   }
   .painel-topo {
-    font-size: 0.9rem;
+    cursor: default;
   }
-  .painel-botoes .botao.pequeno {
-    min-height: 36px;
-    min-width: 40px;
+  .pegador {
+    display: none;
+  }
+  .botao-painel.recolher {
+    display: inline-flex;
+  }
+  .painel-ima.recolhido .painel-corpo {
+    display: none;
+  }
+  /* os ícones numa linha (que rola de lado, se não couber); o controle deslizante embaixo */
+  .painel-corpo {
+    gap: 2px 8px;
+  }
+  .painel-icones {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .grupo-icones {
+    flex-wrap: nowrap;
+  }
+  .painel-ima .controle-deslizante {
+    flex: 1 1 100%;
   }
   .painel-ima .controle-deslizante input {
     width: auto;
     flex: 1;
-    min-width: 60px;
+    min-width: 70px;
   }
   .fechar {
     min-height: 28px;
