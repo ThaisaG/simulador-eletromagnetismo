@@ -74,6 +74,12 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   opostos se atraem e polos iguais se repelem (aparece uma mensagem curta).
   Pedaços cortados atravessando os polos voltam a se atrair; cortados ao longo
   dos polos se afastam. A Terra não gira os ímãs (só as bússolas).
+  Proteções: os pedaços de um ímã quebrado já nascem separados por uma folga; a
+  força entre ímãs muito próximos tem um limite (distância mínima de 4 mm entre
+  os dipolos internos); a velocidade e o giro dos ímãs têm um máximo; nenhum ímã
+  sai da área visível; e, se alguma posição, ângulo, momento, força ou campo
+  virar NaN ou infinito, o passo é descartado, o ímã volta à última posição
+  válida e um aviso aparece no console.
   - **Interação entre ímãs: ligada / desligada** (começa ligada).
   - **📌 Fixar** (no painel do ímã): prende o ímã na mesa com um alfinete. O ímã
     que está sendo arrastado fica preso na mão e fica livre ao ser solto.
@@ -527,6 +533,12 @@ outras coisas:
   não se move e ímãs distantes ficam parados pelo atrito; pedaços cortados
   atravessando os polos voltam a se atrair e ao longo dos polos se afastam; um
   fio age sobre o ímã sem se mover; a Terra não entra na interação;
+- a **robustez da interação** (`robustez.test.js`): os pedaços nascem sem se
+  sobrepor; quebrar ao longo dos polos com a interação ligada (mesmo com passos
+  de tempo nulos) não gera NaN; ímãs sobrepostos não geram forças infinitas e a
+  velocidade fica limitada; um ímã empurrado para a borda para na borda; um
+  valor NaN é desfeito com aviso no console; e o campo em todos os pontos da
+  grade é sempre um número finito;
 - a **ressonância magnética** (`ressonancia.test.js`): a frequência de Larmor
   (1,5 T → cerca de 63,9 MHz; 3 T → cerca de 127,7 MHz) é proporcional ao campo;
   a condição de ressonância (tolerância de 0,5%) aceita a frequência certa e recusa

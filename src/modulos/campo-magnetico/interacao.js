@@ -64,6 +64,16 @@ export const MESA = {
   giroParado: 0.05,
   /** aceleração máxima (m/s²): evita saltos perto dos fios */
   aceleracaoMaxima: 30,
+  /** velocidade máxima (m/s) e giro máximo (rad/s) de um ímã */
+  velocidadeMaxima: 0.5,
+  giroMaximo: 40,
+  /** velocidade máxima (m/s) com que um contato desfaz uma sobreposição */
+  separacaoMaxima: 0.05,
+  /**
+   * Distância mínima (m) no cálculo do campo entre os pedacinhos de dois
+   * ímãs: mais perto que isso, a força para de crescer (nunca é infinita).
+   */
+  distanciaMinima: 0.004,
 };
 
 /** Tamanho dos pedacinhos (dipolos) em que cada ímã é dividido (m). */
@@ -158,6 +168,7 @@ export function corpoDoIma(ima) {
   const perimetro = amostrarContorno(ima, -raioBola, 1)[0].l;
   const nb = Math.max(8, Math.ceil(perimetro / (1.2 * raioBola)));
   const bolas = amostrarContorno(ima, -raioBola, nb).map((p) => ({ x: p.x, y: p.y }));
+  eps = Math.max(eps, MESA.distanciaMinima);
   c = { dipolos, eps, centro, giro, bolas, raioBola, fracao: fracaoDoVolume(ima) };
   corpos.set(chave, c);
   return c;
@@ -302,24 +313,87 @@ export function calcularForcas(imas, campoExterno = null) {
 
 // ---- Movimento ----
 
+/** Um número de verdade (nem NaN, nem infinito)? */
+const finito = (...vs) => vs.every(Number.isFinite);
+const posicaoValida = (ima) => finito(ima.x, ima.y, ima.angulo, ima.momento);
+const velocidadeValida = (v) => finito(v.vx, v.vy, v.w);
+
+/** Última posição válida de cada ímã (para voltar a ela se algo der errado). */
+const ultimaValida = new WeakMap();
+const guardar = (ima) => ultimaValida.set(ima, { x: ima.x, y: ima.y, angulo: ima.angulo, momento: ima.momento });
+
+/**
+ * Volta o ímã à última posição válida (ou ao centro, se nunca teve uma) e
+ * o deixa parado.
+ */
+function restaurar(ima, v) {
+  const p = ultimaValida.get(ima);
+  if (p) Object.assign(ima, p);
+  else {
+    if (!finito(ima.x)) ima.x = 0;
+    if (!finito(ima.y)) ima.y = 0;
+    if (!finito(ima.angulo)) ima.angulo = 0;
+    if (!finito(ima.momento)) ima.momento = 1;
+  }
+  if (v) {
+    v.vx = 0;
+    v.vy = 0;
+    v.w = 0;
+  }
+}
+
+/** Avisa no console (uma vez a cada segundo, no máximo). */
+let ultimoAviso = -Infinity;
+function avisar(texto) {
+  const agora = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (agora - ultimoAviso < 1000) return;
+  ultimoAviso = agora;
+  console.warn(`Interação entre ímãs: ${texto}`);
+}
+
 /**
  * Avança a simulação da mesa em `dt` segundos.
  *  - `mov`: Map(id → { vx, vy, w }) com as velocidades (do centro de
  *    massa, m/s, e de giro, rad/s); é atualizado;
  *  - `opcoes.presos`: Set de ímãs que não se movem (fixados ou na mão);
  *  - `opcoes.campoExterno`: campo das correntes, ou null;
- *  - `opcoes.limites`: { x0, y0, x1, y1 } (m) onde ficam os centros.
+ *  - `opcoes.limites`: { x0, y0, x1, y1 } (m): a área onde os ímãs ficam.
  * Devolve { movendo, forcas } (forcas: o último calcularForcas).
+ *
+ * Proteção: se alguma posição, ângulo, momento, velocidade ou força deixar
+ * de ser um número finito, o passo é descartado, os ímãs voltam à última
+ * posição válida, ficam parados, e um aviso vai para o console.
  */
 export function passoMesa(imas, mov, dt, opcoes = {}) {
   const lista = imas.filter(ehImaMovel);
   const presos = opcoes.presos ?? new Set();
+  for (const ima of lista) {
+    if (!mov.has(ima.id)) mov.set(ima.id, { vx: 0, vy: 0, w: 0 });
+    const v = mov.get(ima.id);
+    if (!posicaoValida(ima) || !velocidadeValida(v)) {
+      avisar('um ímã chegou com posição ou velocidade inválida e voltou à última posição válida.');
+      restaurar(ima, v);
+    } else guardar(ima);
+  }
+  const parado = () => ({ movendo: false, forcas: calcularForcas(lista, opcoes.campoExterno ?? null) });
+  // passo de tempo nulo (dois quadros no mesmo instante) ou inválido: nada a fazer
+  if (!(dt > 0) || !finito(dt)) {
+    const movendo = lista.some((ima) => {
+      const v = mov.get(ima.id);
+      return Math.hypot(v.vx, v.vy) > MESA.velocidadeParado || Math.abs(v.w) > MESA.giroParado;
+    });
+    return { ...parado(), movendo };
+  }
   const n = Math.max(1, Math.ceil(dt / MESA.passo));
   const h = dt / n;
   let forcas = null;
-  for (const ima of lista) if (!mov.has(ima.id)) mov.set(ima.id, { vx: 0, vy: 0, w: 0 });
   for (let k = 0; k < n; k++) {
     forcas = calcularForcas(lista, opcoes.campoExterno ?? null);
+    const invalidas = lista.filter((ima) => {
+      const f = forcas.porIma.get(ima);
+      return !finito(f.fx, f.fy, f.tau);
+    });
+    if (invalidas.length) return descartar(lista, mov, 'uma força deu um valor inválido; o passo foi descartado.');
     for (const ima of lista) {
       const v = mov.get(ima.id);
       if (presos.has(ima)) {
@@ -333,16 +407,39 @@ export function passoMesa(imas, mov, dt, opcoes = {}) {
     resolverColisoes(lista, mov, presos, h);
     for (const ima of lista) {
       if (presos.has(ima)) continue;
-      atritoDaMesa(ima, mov.get(ima.id), h);
-      mover(ima, mov.get(ima.id), h);
+      const v = mov.get(ima.id);
+      atritoDaMesa(ima, v, h);
+      limitarVelocidade(v);
+      mover(ima, v, h);
     }
     if (opcoes.limites) manterNaMesa(lista, mov, opcoes.limites);
+    if (lista.some((ima) => !posicaoValida(ima) || !velocidadeValida(mov.get(ima.id)))) {
+      return descartar(lista, mov, 'uma posição ou velocidade deu um valor inválido; o passo foi descartado.');
+    }
+    for (const ima of lista) guardar(ima);
   }
   const movendo = lista.some((ima) => {
     const v = mov.get(ima.id);
     return Math.hypot(v.vx, v.vy) > MESA.velocidadeParado || Math.abs(v.w) > MESA.giroParado;
   });
   return { movendo, forcas };
+}
+
+/** Descarta o passo: todos voltam à última posição válida, parados. */
+function descartar(lista, mov, texto) {
+  avisar(texto);
+  for (const ima of lista) restaurar(ima, mov.get(ima.id));
+  return { movendo: false, forcas: calcularForcas(lista.filter(posicaoValida)) };
+}
+
+/** Limita a velocidade e o giro de um ímã. */
+function limitarVelocidade(v) {
+  const s = Math.hypot(v.vx, v.vy);
+  if (s > MESA.velocidadeMaxima) {
+    v.vx *= MESA.velocidadeMaxima / s;
+    v.vy *= MESA.velocidadeMaxima / s;
+  }
+  if (Math.abs(v.w) > MESA.giroMaximo) v.w = Math.sign(v.w) * MESA.giroMaximo;
 }
 
 /** Muda a velocidade de um ímã livre pela força e pelo torque magnéticos. */
@@ -359,6 +456,7 @@ function acelerar(ima, v, f, h) {
   v.vx += ax * h;
   v.vy += ay * h;
   v.w += (f.tau / (m * corpo.giro * corpo.giro)) * h;
+  limitarVelocidade(v);
 }
 
 /**
@@ -402,7 +500,7 @@ function reduzir(v, o, p, quanto) {
 }
 
 /** Círculos de colisão de um ímã, no mundo. */
-function bolasNoMundo(ima) {
+export function bolasNoMundo(ima) {
   const corpo = corpoDoIma(ima);
   return corpo.bolas.map((b) => noMundo(ima, b));
 }
@@ -464,7 +562,7 @@ function resolverColisoes(lista, mov, presos, h) {
         const rtB = c.rB.x * c.nx + c.rB.y * c.ny;
         c.kt = 1 / (ia.m + ib.m + ia.i * rtA * rtA + ib.i * rtB * rtB);
         // velocidade de separação desejada, para desfazer a sobreposição
-        c.alvo = (0.2 * Math.max(0, c.prof - 0.0002)) / h;
+        c.alvo = Math.min(MESA.separacaoMaxima, (0.2 * Math.max(0, c.prof - 0.0002)) / h);
         c.jn = 0;
         c.jt = 0;
       }
@@ -513,19 +611,44 @@ function aplicar(v, inv, r, jx, jy) {
   v.w += (r.x * jy - r.y * jx) * inv.i;
 }
 
-/** As bordas da área visível seguram os ímãs. */
+/**
+ * As bordas da área visível seguram os ímãs: o ímã inteiro (não só o
+ * centro) fica dentro; se for empurrado para a borda, para nela.
+ */
 function manterNaMesa(lista, mov, { x0, y0, x1, y1 }) {
   for (const ima of lista) {
     const v = mov.get(ima.id);
-    if (ima.x < x0 || ima.x > x1) {
-      ima.x = Math.max(x0, Math.min(x1, ima.x));
-      v.vx = 0;
+    const r = corpoDoIma(ima).raioBola;
+    let xmin = Infinity;
+    let xmax = -Infinity;
+    let ymin = Infinity;
+    let ymax = -Infinity;
+    for (const b of bolasNoMundo(ima)) {
+      xmin = Math.min(xmin, b.x - r);
+      xmax = Math.max(xmax, b.x + r);
+      ymin = Math.min(ymin, b.y - r);
+      ymax = Math.max(ymax, b.y + r);
     }
-    if (ima.y < y0 || ima.y > y1) {
-      ima.y = Math.max(y0, Math.min(y1, ima.y));
-      v.vy = 0;
+    const dx = ajusteNaFaixa(xmin, xmax, x0, x1);
+    const dy = ajusteNaFaixa(ymin, ymax, y0, y1);
+    if (dx) {
+      ima.x += dx;
+      if (v.vx * dx < 0) v.vx = 0; // ia para fora: para na borda
+    }
+    if (dy) {
+      ima.y += dy;
+      if (v.vy * dy < 0) v.vy = 0;
     }
   }
+}
+
+/** Quanto mover [a, b] para caber em [lo, hi] (centraliza, se não couber). */
+function ajusteNaFaixa(a, b, lo, hi) {
+  if (!finito(a, b, lo, hi)) return 0;
+  if (b - a > hi - lo) return (lo + hi) / 2 - (a + b) / 2;
+  if (a < lo) return lo - a;
+  if (b > hi) return hi - b;
+  return 0;
 }
 
 /** Mensagem curta sobre um par de ímãs que se atraem ou se repelem. */

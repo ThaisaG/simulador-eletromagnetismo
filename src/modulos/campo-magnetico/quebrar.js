@@ -50,6 +50,31 @@ export const MAX_OBJETOS_AO_QUEBRAR = 12;
 export const AFASTAMENTO_AO_QUEBRAR = 0.01;
 /** Cortados ao longo dos polos, os pedaços se repelem e se afastam mais. */
 export const AFASTAMENTO_AO_LONGO = 0.012;
+/** Folga (m) entre os pedaços logo que nascem: nunca começam sobrepostos. */
+export const FOLGA_AO_QUEBRAR = 0.001;
+
+/**
+ * Separa os pedaços recém-cortados por uma pequena folga, na mesma direção
+ * em que depois se afastam (`afastar`, de quebrar()). Os pedaços são
+ * alterados. Assim, nem no primeiro instante eles se sobrepõem.
+ * `encostados(a, b)` (opcional): se dado, a folga dobra até os pedaços não
+ * se tocarem mais (no máximo até as posições de `afastar`).
+ */
+export function separarComFolga(pedacos, afastar, folga = FOLGA_AO_QUEBRAR, encostados = null) {
+  if (pedacos.length !== 2) return pedacos;
+  const origem = pedacos.map((p) => ({ x: p.x, y: p.y }));
+  const d = pedacos.map((p, k) => ({ x: afastar[k].x - p.x, y: afastar[k].y - p.y }));
+  const relativa = Math.hypot(d[1].x - d[0].x, d[1].y - d[0].y);
+  if (!(relativa > 0)) return pedacos;
+  for (let g = folga; ; g *= 2) {
+    const f = Math.min(1, g / relativa);
+    pedacos.forEach((p, k) => {
+      p.x = origem[k].x + f * d[k].x;
+      p.y = origem[k].y + f * d[k].y;
+    });
+    if (f >= 1 || !encostados || !encostados(pedacos[0], pedacos[1])) return pedacos;
+  }
+}
 
 export const MENSAGEM_QUEBRAR =
   'Não existe polo magnético isolado: cada pedaço continua sendo um ímã completo, com polo norte e polo sul.';
