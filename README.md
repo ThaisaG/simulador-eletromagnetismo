@@ -74,6 +74,15 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   opostos se atraem e polos iguais se repelem (aparece uma mensagem curta).
   Pedaços cortados atravessando os polos voltam a se atrair; cortados ao longo
   dos polos se afastam. A Terra não gira os ímãs (só as bússolas).
+  Cada ímã é um polígono com a sua orientação (a barra e os pedaços de barra são
+  retângulos; o disco, um polígono de muitos lados; a ferradura, uma fileira de
+  quadriláteros ao longo da curva): ao encostar, ficam face com face, sem se
+  sobrepor; se houver sobreposição (por exemplo, um ímã largado em cima de outro),
+  eles são separados aos poucos. O giro tem um freio que acompanha a força do
+  campo: o ímã gira até se alinhar e para, quase sem balançar, e, quando a
+  velocidade fica muito pequena, ele assenta e fica parado. Com ímãs próximos, a
+  simulação usa passos de tempo menores. A força entre dois ímãs é sempre igual e
+  oposta nos dois (um ímã nunca sofre força nem torque do próprio campo).
   Proteções: os pedaços de um ímã quebrado já nascem separados por uma folga; a
   força entre ímãs muito próximos tem um limite (distância mínima de 4 mm entre
   os dipolos internos); a velocidade e o giro dos ímãs têm um máximo; nenhum ímã
@@ -539,6 +548,13 @@ outras coisas:
   velocidade fica limitada; um ímã empurrado para a borda para na borda; um
   valor NaN é desfeito com aviso no console; e o campo em todos os pontos da
   grade é sempre um número finito;
+- a **estabilidade da interação** (`estabilidade.test.js`): um ímã livre num campo
+  uniforme gira, se alinha (passando no máximo 10° do alinhamento) e para em
+  poucos segundos; um ímã não sofre força nem torque do próprio campo; dois
+  pedaços que se atraem terminam encostados face com face, alinhados, sem
+  sobreposição e parados; ímãs lado a lado com polos invertidos se grudam N ao
+  lado de S; pedaços sobrepostos se separam suavemente; e, em 10 segundos de
+  simulação com vários ímãs e pedaços, nenhum par fica sobreposto e tudo para;
 - a **ressonância magnética** (`ressonancia.test.js`): a frequência de Larmor
   (1,5 T → cerca de 63,9 MHz; 3 T → cerca de 127,7 MHz) é proporcional ao campo;
   a condição de ressonância (tolerância de 0,5%) aceita a frequência certa e recusa
