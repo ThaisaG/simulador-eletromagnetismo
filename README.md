@@ -95,6 +95,12 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   - **⏸ Pausar** e **🐢 Câmera lenta** (5 vezes mais devagar).
   - **Forças**: mostra ou esconde as setas roxas da força em cada ímã (com o valor
     em newtons) e um pequeno arco indicando o torque.
+  - **ⓘ Como as forças são calculadas?**: painel com duas abas, **Básico**
+    (para alunos do Ensino Médio) e **Avançado** (dipolos de 1 cm, U = −m·B
+    com suavização ε, F = −∇U numérico, τ = m × B + r × F, 3ª lei de Newton).
+    Mostra também, ao vivo, para o ímã selecionado: o momento magnético, a
+    força resultante, o torque e uma tabela com a força de cada outro ímã (e de
+    cada corrente) sobre ele, que somadas dão a seta roxa.
   - **❓ Pergunta para pensar**: "Se você soltar um ímã perto de outro, com o polo
     norte virado para o polo norte do outro, o que acontece primeiro: ele se
     afasta ou ele gira?", com a resposta.
@@ -542,6 +548,11 @@ outras coisas:
   não se move e ímãs distantes ficam parados pelo atrito; pedaços cortados
   atravessando os polos voltam a se atrair e ao longo dos polos se afastam; um
   fio age sobre o ímã sem se mover; a Terra não entra na interação;
+- o painel **Como as forças são calculadas?** (`forcas-explicadas.test.js`): a
+  soma das forças da tabela, fonte por fonte, é a força resultante da
+  simulação; o ímã não aparece na própria tabela; dobrando a distância entre
+  dois discos, a força fica entre 15 e 16,5 vezes menor; atrai/repele e o
+  sinal de Fy (y para cima na tabela);
 - a **robustez da interação** (`robustez.test.js`): os pedaços nascem sem se
   sobrepor; quebrar ao longo dos polos com a interação ligada (mesmo com passos
   de tempo nulos) não gera NaN; ímãs sobrepostos não geram forças infinitas e a
@@ -612,6 +623,7 @@ src/modulos/campo-magnetico/       módulo Campo Magnético
   medidas.js                       gaussímetro (leitura e unidades), medida ao longo da linha e CSV
   quebrar.js                       quebrar os ímãs (dois cortes), juntar os pedaços e domínios magnéticos
   interacao.js                     interação entre ímãs: forças, torques, movimento na mesa e contatos
+  forcas-explicadas.js             "Como as forças são calculadas?": textos e forças fonte por fonte
   info-gaussimetro.js              texto da janela "Mais informações" do gaussímetro
   calculo.js                       "Como é calculado?": campo fonte por fonte, soma e textos do passo a passo
   textos-calculo.js                fórmulas das abas Básico e Avançado
