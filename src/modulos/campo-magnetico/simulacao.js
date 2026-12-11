@@ -21,6 +21,7 @@ import {
   podeCortar,
   posicoesParaJuntar,
   quebrar,
+  separarComFolga,
   unirPedacos,
 } from './quebrar.js';
 import {
@@ -49,6 +50,7 @@ import {
   RESPOSTA_INTERACAO,
   calcularForcas,
   centroDeMassa,
+  contatosEntre,
   ehImaMovel,
   mensagemDoPar,
   passoMesa,
@@ -1153,6 +1155,8 @@ export function montarCampoMagnetico(raiz) {
     const ima = selecionado();
     if (transicao || !podeCortar(ima, corte, estado.imas.length).pode) return;
     const { pedacos, afastar, mensagem } = quebrar(ima, corte, novoIdDeFonte);
+    // já nascem separados, sem sobreposição
+    separarComFolga(pedacos, afastar, undefined, (a, b) => contatosEntre(a, b).length > 0);
     previaCorte = null;
     const i = estado.imas.indexOf(ima);
     estado.imas.splice(i, 1, ...pedacos);

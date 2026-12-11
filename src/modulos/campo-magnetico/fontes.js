@@ -84,14 +84,36 @@ export function partidaDasLinhas(obj, vista, escala) {
  * `rapido`: cálculo mais leve longe dos solenoides (para as linhas).
  */
 export function montarFontes(objetos, uniforme = null, rapido = false) {
-  const imas = objetos.filter((o) => !ehCorrente(o.tipo));
-  const correntes = objetos.filter((o) => ehCorrente(o.tipo)).map((o) => elementosDaCorrente(o, rapido));
+  // proteção: um objeto com posição, ângulo ou intensidade inválidos (NaN ou
+  // infinito) fica de fora, para não estragar o campo em todos os pontos
+  const validos = objetos.filter((o) => {
+    const ok = numerosFinitos(o);
+    if (!ok) avisarFonteInvalida(o);
+    return ok;
+  });
+  const imas = validos.filter((o) => !ehCorrente(o.tipo));
+  const correntes = validos.filter((o) => ehCorrente(o.tipo)).map((o) => elementosDaCorrente(o, rapido));
+  const so = (lista) => lista.filter(numerosFinitos);
   return {
-    dipolos: imas.flatMap(dipolosDoIma),
-    polos: imas.flatMap(polosDoIma),
-    fios: correntes.flatMap((c) => c.fios),
-    espiras: correntes.flatMap((c) => c.espiras),
-    solenoides: correntes.flatMap((c) => c.solenoides),
-    uniforme,
+    dipolos: so(imas.flatMap(dipolosDoIma)),
+    polos: so(imas.flatMap(polosDoIma)),
+    fios: so(correntes.flatMap((c) => c.fios)),
+    espiras: so(correntes.flatMap((c) => c.espiras)),
+    solenoides: so(correntes.flatMap((c) => c.solenoides)),
+    uniforme: uniforme && numerosFinitos(uniforme) ? uniforme : null,
   };
+}
+
+/** Todos os números (no primeiro nível) do objeto são finitos? */
+export function numerosFinitos(o) {
+  for (const v of Object.values(o)) if (typeof v === 'number' && !Number.isFinite(v)) return false;
+  return true;
+}
+
+let ultimoAvisoFonte = -Infinity;
+function avisarFonteInvalida(o) {
+  const agora = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (agora - ultimoAvisoFonte < 1000) return;
+  ultimoAvisoFonte = agora;
+  console.warn(`Campo magnético: ${o.tipo ?? 'objeto'} com valor inválido (NaN ou infinito) ficou fora do cálculo.`);
 }
