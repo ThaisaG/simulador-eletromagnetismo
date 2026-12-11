@@ -1974,6 +1974,43 @@ button:disabled {
   display: none;
 }
 
+/* Mesa: "Como as forças são calculadas?" fica embaixo dos botões da mesa */
+.painel-forcas {
+  top: var(--topo-forcas, 8px);
+  max-height: calc(100% - 8px - var(--topo-forcas, 8px) - var(--folga-grafico));
+}
+
+.painel-forcas h3 {
+  margin: 8px 0 4px;
+  font-size: 0.95rem;
+  color: var(--azul);
+}
+
+.painel-forcas h3:first-child {
+  margin-top: 0;
+}
+
+.calculo-componentes {
+  color: var(--suave);
+  font-size: 0.85em;
+}
+
+.barra-mesa .botao[data-acao='info-forcas'][aria-expanded='true'] {
+  background: var(--azul);
+  border-color: var(--azul);
+  color: #fff;
+}
+
+.muito-longo {
+  display: none;
+}
+
+@media (min-width: 1180px) {
+  .muito-longo {
+    display: inline;
+  }
+}
+
 .calculo-topo {
   display: flex;
   align-items: center;

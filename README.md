@@ -83,6 +83,15 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   opostos se atraem e polos iguais se repelem (aparece uma mensagem curta).
   Pedaços cortados atravessando os polos voltam a se atrair; cortados ao longo
   dos polos se afastam. A Terra não gira os ímãs (só as bússolas).
+  Cada ímã é um polígono com a sua orientação (a barra e os pedaços de barra são
+  retângulos; o disco, um polígono de muitos lados; a ferradura, uma fileira de
+  quadriláteros ao longo da curva): ao encostar, ficam face com face, sem se
+  sobrepor; se houver sobreposição (por exemplo, um ímã largado em cima de outro),
+  eles são separados aos poucos. O giro tem um freio que acompanha a força do
+  campo: o ímã gira até se alinhar e para, quase sem balançar, e, quando a
+  velocidade fica muito pequena, ele assenta e fica parado. Com ímãs próximos, a
+  simulação usa passos de tempo menores. A força entre dois ímãs é sempre igual e
+  oposta nos dois (um ímã nunca sofre força nem torque do próprio campo).
   Proteções: os pedaços de um ímã quebrado já nascem separados por uma folga; a
   força entre ímãs muito próximos tem um limite (distância mínima de 4 mm entre
   os dipolos internos); a velocidade e o giro dos ímãs têm um máximo; nenhum ímã
@@ -95,6 +104,12 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   - **⏸ Pausar** e **🐢 Câmera lenta** (5 vezes mais devagar).
   - **Forças**: mostra ou esconde as setas roxas da força em cada ímã (com o valor
     em newtons) e um pequeno arco indicando o torque.
+  - **ⓘ Como as forças são calculadas?**: painel com duas abas, **Básico**
+    (para alunos do Ensino Médio) e **Avançado** (dipolos de 1 cm, U = −m·B
+    com suavização ε, F = −∇U numérico, τ = m × B + r × F, 3ª lei de Newton).
+    Mostra também, ao vivo, para o ímã selecionado: o momento magnético, a
+    força resultante, o torque e uma tabela com a força de cada outro ímã (e de
+    cada corrente) sobre ele, que somadas dão a seta roxa.
   - **❓ Pergunta para pensar**: "Se você soltar um ímã perto de outro, com o polo
     norte virado para o polo norte do outro, o que acontece primeiro: ele se
     afasta ou ele gira?", com a resposta.
@@ -542,12 +557,24 @@ outras coisas:
   não se move e ímãs distantes ficam parados pelo atrito; pedaços cortados
   atravessando os polos voltam a se atrair e ao longo dos polos se afastam; um
   fio age sobre o ímã sem se mover; a Terra não entra na interação;
+- o painel **Como as forças são calculadas?** (`forcas-explicadas.test.js`): a
+  soma das forças da tabela, fonte por fonte, é a força resultante da
+  simulação; o ímã não aparece na própria tabela; dobrando a distância entre
+  dois discos, a força fica entre 15 e 16,5 vezes menor; atrai/repele e o
+  sinal de Fy (y para cima na tabela);
 - a **robustez da interação** (`robustez.test.js`): os pedaços nascem sem se
   sobrepor; quebrar ao longo dos polos com a interação ligada (mesmo com passos
   de tempo nulos) não gera NaN; ímãs sobrepostos não geram forças infinitas e a
   velocidade fica limitada; um ímã empurrado para a borda para na borda; um
   valor NaN é desfeito com aviso no console; e o campo em todos os pontos da
   grade é sempre um número finito;
+- a **estabilidade da interação** (`estabilidade.test.js`): um ímã livre num campo
+  uniforme gira, se alinha (passando no máximo 10° do alinhamento) e para em
+  poucos segundos; um ímã não sofre força nem torque do próprio campo; dois
+  pedaços que se atraem terminam encostados face com face, alinhados, sem
+  sobreposição e parados; ímãs lado a lado com polos invertidos se grudam N ao
+  lado de S; pedaços sobrepostos se separam suavemente; e, em 10 segundos de
+  simulação com vários ímãs e pedaços, nenhum par fica sobreposto e tudo para;
 - a **ressonância magnética** (`ressonancia.test.js`): a frequência de Larmor
   (1,5 T → cerca de 63,9 MHz; 3 T → cerca de 127,7 MHz) é proporcional ao campo;
   a condição de ressonância (tolerância de 0,5%) aceita a frequência certa e recusa
@@ -605,6 +632,7 @@ src/modulos/campo-magnetico/       módulo Campo Magnético
   medidas.js                       gaussímetro (leitura e unidades), medida ao longo da linha e CSV
   quebrar.js                       quebrar os ímãs (dois cortes), juntar os pedaços e domínios magnéticos
   interacao.js                     interação entre ímãs: forças, torques, movimento na mesa e contatos
+  forcas-explicadas.js             "Como as forças são calculadas?": textos e forças fonte por fonte
   info-gaussimetro.js              texto da janela "Mais informações" do gaussímetro
   calculo.js                       "Como é calculado?": campo fonte por fonte, soma e textos do passo a passo
   textos-calculo.js                fórmulas das abas Básico e Avançado

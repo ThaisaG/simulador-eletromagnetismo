@@ -4,11 +4,10 @@ import { campoTotal } from '../src/modulos/campo-magnetico/fisica.js';
 import { montarFontes } from '../src/modulos/campo-magnetico/fontes.js';
 import {
   MESA,
-  bolasNoMundo,
-  corpoDoIma,
   calcularForcas,
   contatosEntre,
   passoMesa,
+  verticesNoMundo,
 } from '../src/modulos/campo-magnetico/interacao.js';
 import { quebrar, separarComFolga } from '../src/modulos/campo-magnetico/quebrar.js';
 
@@ -51,7 +50,7 @@ describe('Robustez: quebrar com a interação ligada', () => {
         }
         if (r.pedacos.length !== 2) continue;
         const [a, b] = r.pedacos;
-        const sobrepostos = contatosEntre(a, b).filter((c) => c.prof > 0);
+        const sobrepostos = contatosEntre(a, b).filter((c) => c.prof > 1e-6); // só encostar não é sobrepor
         expect(sobrepostos, `${tipo} ${corte}`).toEqual([]);
       }
     }
@@ -130,12 +129,11 @@ describe('Robustez: bordas da tela', () => {
       mov.get(ima.id).vy = 0.5;
       passoMesa([ima], mov, 1 / 60, { limites });
     }
-    const r = corpoDoIma(ima).raioBola;
-    for (const b of bolasNoMundo(ima)) {
-      expect(b.x - r).toBeGreaterThanOrEqual(limites.x0 - 1e-9);
-      expect(b.x + r).toBeLessThanOrEqual(limites.x1 + 1e-9);
-      expect(b.y - r).toBeGreaterThanOrEqual(limites.y0 - 1e-9);
-      expect(b.y + r).toBeLessThanOrEqual(limites.y1 + 1e-9);
+    for (const p of verticesNoMundo(ima)) {
+      expect(p.x).toBeGreaterThanOrEqual(limites.x0 - 1e-9);
+      expect(p.x).toBeLessThanOrEqual(limites.x1 + 1e-9);
+      expect(p.y).toBeGreaterThanOrEqual(limites.y0 - 1e-9);
+      expect(p.y).toBeLessThanOrEqual(limites.y1 + 1e-9);
     }
   });
 });
