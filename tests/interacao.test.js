@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { criarIma } from '../src/modulos/campo-magnetico/imas.js';
+import { BARRA, criarIma } from '../src/modulos/campo-magnetico/imas.js';
 import { criarCorrente } from '../src/modulos/campo-magnetico/correntes.js';
 import { campoTotal } from '../src/modulos/campo-magnetico/fisica.js';
 import { montarFontes } from '../src/modulos/campo-magnetico/fontes.js';
@@ -9,6 +9,7 @@ import {
   RESPOSTA_INTERACAO,
   calcularForcas,
   campoDipoloSuave,
+  cargasNoMundo,
   centroDeMassa,
   contatosEntre,
   corpoDoIma,
@@ -127,6 +128,61 @@ describe('Forças e torques entre ímãs', () => {
     expect(Math.abs(longe.fx / ((6 * K) / 0.8 ** 4) - 1)).toBeLessThan(0.03);
   });
 
+  it('o ímã sente o campo da barra igual ao das bússolas e do gaussímetro (mesmo modelo)', () => {
+    const barra = criarIma('barra', 0, 0, 0.2, 1);
+    const B = (x, y) => campoTotal(montarFontes([barra]), x, y);
+    const h = 1e-6;
+    // disco: F = ∇(m·B) e τ = m × B com o campo desenhado da barra
+    const disco = criarIma('disco', 0.07, 0.02, 2, 0.5);
+    const m = { mx: 0.5 * Math.cos(2), my: 0.5 * Math.sin(2) };
+    const mB = (x, y) => m.mx * B(x, y).bx + m.my * B(x, y).by;
+    const f = calcularForcas([barra, disco]).porIma.get(disco);
+    expect(f.fx).toBeCloseTo((mB(0.07 + h, 0.02) - mB(0.07 - h, 0.02)) / (2 * h), 9);
+    expect(f.fy).toBeCloseTo((mB(0.07, 0.02 + h) - mB(0.07, 0.02 - h)) / (2 * h), 9);
+    const b0 = B(0.07, 0.02);
+    // (mais r × F: o centro de massa calculado fica a um fio do centro)
+    const cm = centroDeMassa(disco);
+    const rxF = (0.07 - cm.x) * f.fy - (0.02 - cm.y) * f.fx;
+    expect(f.tau).toBeCloseTo(m.mx * b0.by - m.my * b0.bx + rxF, 9);
+    // outra barra: F = Σ q·B nas cargas das faces dela
+    const outra = criarIma('barra', -0.03, 0.06, 1, 0.8);
+    let fx = 0;
+    let fy = 0;
+    for (const c of cargasNoMundo(outra)) {
+      const b = B(c.x, c.y);
+      fx += c.q * b.bx;
+      fy += c.q * b.by;
+    }
+    const fo = calcularForcas([barra, outra]).porIma.get(outra);
+    expect(fo.fx).toBeCloseTo(fx, 12);
+    expect(fo.fy).toBeCloseTo(fy, 12);
+  });
+
+  it('a ordem da lista não muda as forças (cada par é calculado do mesmo jeito)', () => {
+    const imas = [criarIma('barra', 0, 0, 0.3, 1), criarIma('barra', 0.1, 0.02, 2, 0.7), criarIma('disco', 0, 0.08, 1, 0.5)];
+    const ida = calcularForcas(imas).porIma;
+    const volta = calcularForcas([...imas].reverse()).porIma;
+    for (const ima of imas) {
+      expect(volta.get(ima).fx).toBeCloseTo(ida.get(ima).fx, 14);
+      expect(volta.get(ima).fy).toBeCloseTo(ida.get(ima).fy, 14);
+      expect(volta.get(ima).tau).toBeCloseTo(ida.get(ima).tau, 14);
+    }
+  });
+
+  it('barras encostadas pelas faces: a força é a das cargas das faces, perto de μ0·M²·A/2', () => {
+    // duas faces grandes e encostadas se puxam com F ≈ μ0·M²·A/2; com a
+    // barra finita (as outras faces e as bordas), um pouco menos
+    const a = criarIma('barra', 0, 0, 0, 1);
+    const b = criarIma('barra', BARRA.comprimento, 0, 0, 1);
+    const area = BARRA.largura * BARRA.espessura;
+    const M = 1 / (BARRA.comprimento * area);
+    const plano = (4 * Math.PI * 1e-7 * M * M * area) / 2;
+    const f = calcularForcas([a, b]).porIma.get(b);
+    expect(-f.fx / plano).toBeGreaterThan(0.3);
+    expect(-f.fx / plano).toBeLessThan(1);
+    expect(Math.abs(f.fy)).toBeLessThan(1e-9);
+  });
+
   it('encostados, a força é grande mas finita (o modelo não explode)', () => {
     const a = criarIma('barra', 0, 0, 0, 1);
     const b = criarIma('barra', 0.08, 0, 0, 1);
@@ -136,8 +192,25 @@ describe('Forças e torques entre ímãs', () => {
     expect(f.fx).toBeGreaterThan(-5);
   });
 
-  it('o ímã é dividido em pedacinhos que somam o momento dele', () => {
-    for (const tipo of ['barra', 'disco', 'ferradura']) {
+  it('a barra tem cargas magnéticas nas faces N e S que somam o momento dela', () => {
+    const ima = criarIma('barra', 0.02, 0.01, 0.8, 1.3);
+    const cs = cargasNoMundo(ima);
+    expect(dipolosNoMundo(ima)).toEqual([]);
+    expect(cs.reduce((s, c) => s + c.q, 0)).toBeCloseTo(0, 12); // N e S iguais
+    const mx = cs.reduce((s, c) => s + c.q * (c.x - ima.x), 0);
+    const my = cs.reduce((s, c) => s + c.q * (c.y - ima.y), 0);
+    expect(Math.hypot(mx, my)).toBeCloseTo(1.3, 9);
+    expect(Math.atan2(my, mx)).toBeCloseTo(0.8, 9);
+    // as cargas positivas (N) ficam na face da frente
+    for (const c of cs) {
+      const xl = (c.x - ima.x) * Math.cos(0.8) + (c.y - ima.y) * Math.sin(0.8);
+      expect(Math.abs(xl)).toBeCloseTo(BARRA.comprimento / 2, 12);
+      expect(Math.sign(xl)).toBe(Math.sign(c.q));
+    }
+  });
+
+  it('o disco e a ferradura são divididos em pedacinhos que somam o momento deles', () => {
+    for (const tipo of ['disco', 'ferradura']) {
       const ima = criarIma(tipo, 0.02, 0.01, 0.8, 1.3);
       const ds = dipolosNoMundo(ima);
       const mx = ds.reduce((s, d) => s + d.mx, 0);

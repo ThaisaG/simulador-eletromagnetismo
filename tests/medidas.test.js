@@ -3,6 +3,7 @@ import { TEXTO_GAUSSIMETRO } from '../src/modulos/campo-magnetico/info-gaussimet
 import { MU0, campoTerra } from '../src/modulos/campo-magnetico/fisica.js';
 import { criarFonte } from '../src/modulos/campo-magnetico/fontes.js';
 import { BARRA } from '../src/modulos/campo-magnetico/imas.js';
+import { campoNoEixoDoPrisma } from './util-prisma.js';
 import { SOLENOIDE } from '../src/modulos/campo-magnetico/correntes.js';
 import {
   CABECALHO_TEMPO,
@@ -22,23 +23,31 @@ import { marcasEixo, marcasLog } from '../src/modulos/campo-magnetico/grafico.js
 const validos = (pontos) => pontos.filter((p) => p.b !== null);
 
 describe('Gráfico B × distância comparado com 1/r³', () => {
-  it('no eixo de um ímã em barra, B = μ0·m/(2π·r³) em cada ponto da linha', () => {
+  it('no eixo de um ímã em barra: perto, a fórmula do ímã prismático; longe, a do dipolo', () => {
     const ima = criarFonte('barra', 0, 0, 0); // m = 1 A·m², eixo para a direita
-    // linha medida a partir do centro do ímã, ao longo do eixo, até 15 cm
-    const pontos = medirAoLongoDaLinha([ima], { x: 0, y: 0 }, { x: 0.15, y: 0 }, { n: 151 });
+    // linha medida a partir do centro do ímã, ao longo do eixo, até 1,5 m
+    const pontos = medirAoLongoDaLinha([ima], { x: 0, y: 0 }, { x: 1.5, y: 0 }, { n: 1501 });
     const fora = validos(pontos);
-    expect(fora.length).toBeGreaterThan(100);
+    expect(fora.length).toBeGreaterThan(1400);
     for (const p of fora) {
       const r = p.d / 100; // cm → m
-      const esperado = ((MU0 * ima.momento) / (2 * Math.PI * r ** 3)) * 1e6; // µT
-      expect(Math.abs(p.b - esperado) / esperado).toBeLessThan(1e-9);
-      // a curva teórica (dipolo ideal) também é a fórmula 1/r³
-      expect(Math.abs(p.bTeorico - esperado) / esperado).toBeLessThan(1e-9);
+      const dipolo = ((MU0 * ima.momento) / (2 * Math.PI * r ** 3)) * 1e6; // µT
+      // a curva teórica (dipolo ideal) é a fórmula 1/r³ em todos os pontos
+      expect(Math.abs(p.bTeorico - dipolo) / dipolo).toBeLessThan(1e-9);
+      // o simulado é o ímã de tamanho finito
+      const z = r - BARRA.comprimento / 2;
+      const prisma = campoNoEixoDoPrisma(ima.momento, z) * 1e6;
+      expect(Math.abs(p.b - prisma) / prisma).toBeLessThan(5e-5);
+      // ... que se aproxima do dipolo longe do ímã
+      if (r >= 1) expect(Math.abs(p.b - dipolo) / dipolo).toBeLessThan(0.004);
     }
+    // perto do polo, a curva do dipolo fica bem abaixo da medida simulada
+    const aUmCm = fora.find((p) => Math.abs(p.d - 5) < 1e-6);
+    expect(aUmCm.b / aUmCm.bTeorico).toBeGreaterThan(2.5);
   });
 
   it('B·r³ é constante: dobrar a distância divide o campo por 8', () => {
-    const ima = criarFonte('barra', 0.01, -0.02, Math.PI / 6);
+    const ima = criarFonte('disco', 0.01, -0.02, Math.PI / 6);
     const fim = { x: 0.01 + 0.14 * Math.cos(Math.PI / 6), y: -0.02 + 0.14 * Math.sin(Math.PI / 6) };
     const pontos = validos(medirAoLongoDaLinha([ima], { x: ima.x, y: ima.y }, fim, { n: 141 }));
     const em = (cm) => pontos.find((p) => Math.abs(p.d - cm) < 1e-6).b;
@@ -46,6 +55,17 @@ describe('Gráfico B × distância comparado com 1/r³', () => {
     expect(em(6) / em(12)).toBeCloseTo(8, 6);
     const produto = pontos.map((p) => p.b * p.d ** 3);
     for (const v of produto) expect(v / produto[0]).toBeCloseTo(1, 8);
+  });
+
+  it('ímã em barra: B·r³ só fica constante longe; perto do polo, cresce mais rápido', () => {
+    const ima = criarFonte('barra', 0.01, -0.02, Math.PI / 6);
+    const c = Math.cos(Math.PI / 6);
+    const s = Math.sin(Math.PI / 6);
+    const fim = { x: 0.01 + 1.4 * c, y: -0.02 + 1.4 * s };
+    const pontos = validos(medirAoLongoDaLinha([ima], { x: ima.x, y: ima.y }, fim, { n: 141 }));
+    const em = (cm) => pontos.find((p) => Math.abs(p.d - cm) < 1e-6).b;
+    expect(Math.abs(em(60) / em(120) / 8 - 1)).toBeLessThan(0.01);
+    expect(em(10) / em(20)).toBeGreaterThan(9);
   });
 
   it('no gráfico log × log, a inclinação é −3 (B ∝ 1/r³)', () => {
@@ -65,9 +85,9 @@ describe('Gráfico B × distância comparado com 1/r³', () => {
     const ima = criarFonte('barra', 0, 0, 0);
     const ang = 1.1;
     const pontos = validos(
-      medirAoLongoDaLinha([ima], { x: 0, y: 0 }, { x: 0.2 * Math.cos(ang), y: 0.2 * Math.sin(ang) }),
-    );
-    expect(inclinacaoLogLog(pontos.map((q) => q.d), pontos.map((q) => q.b))).toBeCloseTo(-3, 9);
+      medirAoLongoDaLinha([ima], { x: 0, y: 0 }, { x: 2 * Math.cos(ang), y: 2 * Math.sin(ang) }),
+    ).filter((q) => q.d >= 50);
+    expect(inclinacaoLogLog(pontos.map((q) => q.d), pontos.map((q) => q.b))).toBeCloseTo(-3, 1);
   });
 
   it('os pontos dentro do ímã ficam de fora do gráfico', () => {

@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { MU0, campoTerra, campoTotal } from '../src/modulos/campo-magnetico/fisica.js';
 import { criarFonte, montarFontes } from '../src/modulos/campo-magnetico/fontes.js';
 import { ESPIRA, SOLENOIDE } from '../src/modulos/campo-magnetico/correntes.js';
+import { BARRA } from '../src/modulos/campo-magnetico/imas.js';
+import { campoNoEixoDoPrisma } from './util-prisma.js';
 import {
   EIXOS_VISOR,
   UNIDADES,
@@ -83,19 +85,42 @@ describe('Convenção dos eixos: x para a direita, y para cima', () => {
 });
 
 describe('Fórmulas do painel correspondem ao cálculo', () => {
-  it('ímã em barra e em disco: dipolo, 2m/r³ no eixo e m/r³ na perpendicular, a qualquer distância', () => {
-    for (const tipo of ['barra', 'disco']) {
-      const o = criarFonte(tipo, 0, 0, 0);
-      for (const r of [0.06, 0.12, 0.3]) {
-        expect(medir([o], r, 0).total.bx).toBeCloseTo((K * 2 * o.momento) / r ** 3, 12);
-        expect(medir([o], 0, -r).total.bx).toBeCloseTo((-K * o.momento) / r ** 3, 12);
-      }
+  it('ímã em disco: dipolo, 2m/r³ no eixo e m/r³ na perpendicular, a qualquer distância', () => {
+    const o = criarFonte('disco', 0, 0, 0);
+    for (const r of [0.06, 0.12, 0.3]) {
+      expect(medir([o], r, 0).total.bx).toBeCloseTo((K * 2 * o.momento) / r ** 3, 12);
+      expect(medir([o], 0, -r).total.bx).toBeCloseTo((-K * o.momento) / r ** 3, 12);
+    }
+  });
+
+  it('ímã em barra: bem longe, 2m/r³ no eixo e m/r³ na perpendicular', () => {
+    const o = criarFonte('barra', 0, 0, 0);
+    for (const r of [1, 2, 5]) {
+      // a diferença para o dipolo cai com (L/r)²: 0,3% a 1 m
+      const tol = 4 * (BARRA.comprimento / r) ** 2 * 0.15;
+      const noEixo = (K * 2 * o.momento) / r ** 3;
+      const deLado = (-K * o.momento) / r ** 3;
+      expect(Math.abs(medir([o], r, 0).total.bx / noEixo - 1)).toBeLessThan(tol);
+      expect(Math.abs(medir([o], 0, -r).total.bx / deLado - 1)).toBeLessThan(tol);
+      expect(medir([o], r, 0).total.by).toBeCloseTo(0, 15);
+    }
+  });
+
+  it('ímã em barra: perto do polo, a tabela dá a fórmula exata do ímã prismático', () => {
+    const o = criarFonte('barra', 0, 0, 0);
+    for (const z of [0.002, 0.01, 0.03]) {
+      const b = medir([o], BARRA.comprimento / 2 + z, 0).total.bx;
+      expect(b / campoNoEixoDoPrisma(o.momento, z) - 1).toBeCloseTo(0, 9);
     }
   });
 
   it('dobrando a distância, o campo do ímã fica 8 vezes menor', () => {
-    const o = [criarFonte('barra', 0, 0, 0)];
-    expect(medir(o, 0.1, 0).total.bx / medir(o, 0.2, 0).total.bx).toBeCloseTo(8, 9);
+    const disco = [criarFonte('disco', 0, 0, 0)];
+    expect(medir(disco, 0.1, 0).total.bx / medir(disco, 0.2, 0).total.bx).toBeCloseTo(8, 9);
+    // a barra também, longe dela (perto, ela não é um ponto)
+    const barra = [criarFonte('barra', 0, 0, 0)];
+    expect(medir(barra, 1, 0).total.bx / medir(barra, 2, 0).total.bx).toBeCloseTo(8, 1);
+    expect(medir(barra, 0.1, 0).total.bx / medir(barra, 0.2, 0).total.bx).toBeGreaterThan(9);
   });
 
   it('ímã em ferradura: de longe, segue a fórmula do dipolo m = q·d', () => {

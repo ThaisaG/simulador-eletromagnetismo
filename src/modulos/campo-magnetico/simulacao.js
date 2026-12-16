@@ -141,7 +141,7 @@ const TEXTO_PERGUNTA = `
   <li><strong>força</strong> F = ∇(m · B), calculada numericamente: polos opostos se atraem, polos iguais se repelem;</li>
   <li>a força de A sobre B é igual e oposta à de B sobre A (3ª lei de Newton).</li>
 </ul>
-<p>Para o cálculo da força, cada ímã é dividido em pequenos ímãs de cerca de 1 cm. Bem perto, a fórmula do dipolo cresceria sem limite; por isso o campo de cada pedacinho é "suavizado" a menos de meio centímetro. Os ímãs têm massa, a mesa tem um pouco de atrito, e eles não se atravessam: quando se tocam, ficam encostados.</p>
+<p>A força usa o mesmo modelo de ímã das linhas de campo, das bússolas e do gaussímetro. O ímã em barra tem tamanho de verdade: o campo sai de toda a face do polo Norte e entra por toda a face do polo Sul, e cada face sente o campo dos outros ímãs. O disco é um ímã pontual, e a ferradura é dividida em pequenos ímãs de cerca de 1 cm; entre dois desses pedacinhos, bem perto, a fórmula do dipolo cresceria sem limite, por isso o campo deles é "suavizado" a menos de meio centímetro. Os ímãs têm massa, a mesa tem um pouco de atrito, e eles não se atravessam: quando se tocam, ficam encostados.</p>
 <p>O campo da Terra é fraco demais para mover um ímã sobre a mesa, então ele não entra nesse cálculo (as bússolas continuam sentindo a Terra).</p>
 <p>As setas roxas mostram a força magnética sobre cada ímã, em newtons, e o pequeno arco mostra para que lado o torque tende a girá-lo.</p>
 `;
@@ -473,7 +473,7 @@ export function montarCampoMagnetico(raiz) {
   const ritmo = criarRitmo(); // em celulares lentos, desenha a ~30 quadros/s
   let desenhoPendente = false;
   let arrasto = null;
-  let fontes = null; // dipolos + campo uniforme (cache)
+  let fontes = null; // dipolos, prismas, polos, correntes + campo uniforme (cache)
   let separadasMedida = null; // o que o gaussímetro mede, fonte por fonte (cache)
   let linhas = null; // linhas de campo em metros (cache)
   let tempoLinhas = 0; // ms gastos no último cálculo das linhas
@@ -2461,7 +2461,7 @@ export function montarCampoMagnetico(raiz) {
   let ultimoCalculo = '';
 
   const MODELOS = {
-    barra: 'ímã em barra: dipolo pontual no centro',
+    barra: 'ímã em barra: ímã de tamanho finito, com cargas magnéticas nas faces N e S',
     disco: 'ímã em disco: dipolo pontual no centro',
     ferradura: 'ímã em ferradura: dois polos (N e S) nas pontas',
     fio: 'fio: fio reto e longo, B = μ0·i/(2π·d)',

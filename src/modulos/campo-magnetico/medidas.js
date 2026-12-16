@@ -10,7 +10,7 @@
  */
 import { campoTotal } from './fisica.js';
 import { dentroDaFonte, ehCorrente, montarFontes } from './fontes.js';
-import { dipolosDoIma, polosDoIma } from './imas.js';
+import { dipoloEquivalente, polosDoIma } from './imas.js';
 import { ESPIRA, SOLENOIDE } from './correntes.js';
 
 const T_PARA_UT = 1e6;
@@ -128,7 +128,8 @@ export function fontesTeoricas(objetos, uniforme = null) {
       }
       dipolos.push({ x: cx, y: cy, mx, my });
     } else {
-      dipolos.push(...dipolosDoIma(o));
+      // barra e disco: o dipolo pontual equivalente, no centro
+      dipolos.push(dipoloEquivalente(o));
     }
   }
   return { dipolos, polos: [], fios, espiras: [], solenoides: [], uniforme };

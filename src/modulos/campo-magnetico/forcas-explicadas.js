@@ -113,8 +113,15 @@ const CORPO_FORCAS_BASICO = `
 `;
 
 const CORPO_FORCAS_AVANCADO = `
-<p><strong>1. Cada ímã vira uma fileira de pequenos ímãs.</strong> Para calcular as forças, cada ímã é dividido em dipolos magnéticos de cerca de <strong>1 cm</strong>: a barra, ao longo do comprimento (uma barra de 8 cm vira 8 dipolos); o disco é um dipolo só; a ferradura, uma cadeia de dipolos que acompanha a curva, do polo S ao polo N. O momento magnético m do ímã (o controle "Força", em A·m²) é repartido entre eles. Assim, perto das pontas, o campo se parece com o de dois polos, e não com o de um ponto só. Essa é a ideia da magnetização: um ímã é um conjunto de muitíssimos dipolos atômicos, organizados em regiões chamadas domínios magnéticos, que num ímã apontam quase todas para o mesmo lado ${cite('griffiths2011', 'halliday2016')}.</p>
-<p><strong>2. Energia de cada par de dipolos.</strong> Para um dipolo a de um ímã e um dipolo b de outro ímã ${cite('griffiths2011', 'nussenzveig2015')}:</p>
+<p><strong>1. O mesmo modelo de ímã do campo desenhado.</strong> Um ímã é um conjunto de muitíssimos dipolos atômicos, organizados em regiões chamadas domínios magnéticos, que num ímã apontam quase todos para o mesmo lado: é a magnetização ${cite('griffiths2011', 'halliday2016')}. As forças usam o mesmo modelo de cada ímã que as linhas de campo, as bússolas e o gaussímetro:</p>
+<ul>
+  <li><strong>ímã em barra</strong>: um prisma magnetizado por igual, que equivale a "cargas magnéticas" espalhadas nas faces dos polos (+ na face Norte, − na face Sul) ${cite('griffiths2011', 'furlani2001')};</li>
+  <li><strong>disco</strong>: um dipolo só; <strong>ferradura</strong>: uma cadeia de dipolos de cerca de <strong>1 cm</strong> que acompanha a curva, do polo S ao polo N (somados, equivalem aos dois polos nas pontas).</li>
+</ul>
+<p><strong>2. Quando um dos ímãs é uma barra.</strong> O outro ímã sente o campo exato da barra, o mesmo que as bússolas mostram (com duas barras, a de número menor faz o campo). Sobre cada dipolo do outro ímã, a força é F = ∇(m·B); se o outro também é uma barra, as cargas das faces dele são 4 pontos ao longo de cada face (pontos de Gauss ${cite('press2007')}), e sobre cada carga q a força é ${cite('griffiths2011', 'furlani2001')}:</p>
+<p class="formula bloco">F = q · B</p>
+<p>(a carga do polo Norte é empurrada no sentido do campo, a do Sul no sentido contrário). Somando tudo, tem-se a força sobre esse ímã; a barra recebe a força oposta (3ª lei).</p>
+<p><strong>Entre discos e ferraduras: energia de cada par de dipolos.</strong> Para um dipolo a de um ímã e um dipolo b de outro ímã ${cite('griffiths2011', 'nussenzveig2015')}:</p>
 <p class="formula bloco">U = −m<sub>a</sub> · B<sub>b</sub>(r<sub>a</sub>)</p>
 <p>em que B<sub>b</sub> é o campo do dipolo b no lugar do dipolo a, com uma <strong>suavização ε</strong>:</p>
 <p class="formula bloco">B = (μ0/4π) · [ 3(m·r) r / s⁵ − m / s³ ],  com s² = r² + ε²</p>
@@ -123,13 +130,13 @@ const CORPO_FORCAS_AVANCADO = `
 <p><strong>3. Força: F = −∇U</strong> ${cite('griffiths2011', 'nussenzveig2015')}. O gradiente é calculado numericamente, por diferenças centrais ${cite('press2007')}: o simulador move o dipolo um pouquinho (h = 1 µm) para cada lado e vê quanto a energia muda:</p>
 <p class="formula bloco">Fx ≈ −[U(x + h) − U(x − h)] / (2h)<br>Fy ≈ −[U(y + h) − U(y − h)] / (2h)</p>
 <p>Somando todos os pares de dipolos, tem-se a força de um ímã sobre o outro.</p>
-<p><strong>4. Torque: τ = m × B + r × F.</strong> Em cada dipolo ${cite('griffiths2011', 'nussenzveig2015')}, o primeiro termo gira o dipolo para se alinhar com o campo; o segundo aparece porque uma força num dipolo fora do centro de massa também faz o ímã girar (r vai do centro de massa até o dipolo). No plano, só a componente z conta:</p>
+<p><strong>4. Torque: τ = m × B + r × F.</strong> Em cada dipolo ${cite('griffiths2011', 'nussenzveig2015')}, o primeiro termo gira o dipolo para se alinhar com o campo; o segundo aparece porque uma força num dipolo (ou numa carga das faces da barra) fora do centro de massa também faz o ímã girar (r vai do centro de massa até o dipolo ou a carga). No plano, só a componente z conta:</p>
 <p class="formula bloco">τ = (mx·By − my·Bx) + (rx·Fy − ry·Fx)</p>
-<p><strong>5. 3ª lei de Newton.</strong> A força entre dois dipolos nem sempre aponta ao longo da linha que os liga (não é uma força central), mas ainda obedece à 3ª lei ${cite('edwards2017')}. Como U depende só da posição de um dipolo em relação ao outro, a força de A sobre B é exatamente o oposto da força de B sobre A. O simulador calcula a força uma vez por par e aplica a oposta no outro ímã.</p>
-<p><strong>6. O próprio ímã não conta.</strong> Só entram pares de dipolos de ímãs <em>diferentes</em>: um ímã não sofre força nem torque do seu próprio campo.</p>
-<p><strong>7. Correntes.</strong> Fios, espiras e solenoides ficam parados; o campo deles (calculado pela lei de Biot–Savart) age sobre os dipolos do ímã do mesmo jeito: F = ∇(m·B) e τ = m × B ${cite('griffiths2011', 'nussenzveig2015')}.</p>
+<p><strong>5. 3ª lei de Newton.</strong> A força entre dois dipolos nem sempre aponta ao longo da linha que os liga (não é uma força central), mas ainda obedece à 3ª lei ${cite('edwards2017')}. Como a energia depende só da posição de um ímã em relação ao outro, a força de A sobre B é exatamente o oposto da força de B sobre A. O simulador calcula a força uma vez por par e aplica a oposta no outro ímã. Os torques também se equilibram (o momento angular do par se conserva): o torque na barra que faz o campo é τ<sub>B</sub> = −τ<sub>A</sub> − (c<sub>A</sub> − c<sub>B</sub>) × F<sub>A</sub>, em que c é o centro de massa de cada ímã.</p>
+<p><strong>6. O próprio ímã não conta.</strong> Só entram pares de ímãs <em>diferentes</em>: um ímã não sofre força nem torque do seu próprio campo.</p>
+<p><strong>7. Correntes.</strong> Fios, espiras e solenoides ficam parados; o campo deles (calculado pela lei de Biot–Savart) age sobre os dipolos do ímã do mesmo jeito, F = ∇(m·B) e τ = m × B, e sobre as cargas das faces da barra, F = q·B ${cite('griffiths2011', 'nussenzveig2015')}.</p>
 <p><strong>8. O campo da Terra é desconsiderado.</strong> Ele é praticamente uniforme (não puxa nem empurra) e fraco: o torque dele num ímã de 1 A·m² é de no máximo cerca de 0,00005 N·m, menor que o atrito da mesa. Por isso ele só age nas bússolas (e no gaussímetro, se você quiser), não no movimento dos ímãs.</p>
-<p><strong>Por que 16 vezes?</strong> Entre dois dipolos alinhados, a força é</p>
+<p><strong>Por que 16 vezes?</strong> Entre dois dipolos alinhados (ou dois ímãs pequenos, longe um do outro), a força é</p>
 <p class="formula bloco">F = (μ0/4π) · 6 m1 m2 / r⁴</p>
 <p>Dobrando r, F fica 2⁴ = 16 vezes menor: o campo cai com r³, e a força depende de quanto o campo muda de um ponto para outro, que cai com r⁴ ${cite('yung1998')}.</p>
 <p><strong>O que a seta mostra.</strong> A seta roxa sai do centro de massa do ímã e mostra a força magnética total (a soma da tabela acima); o pequeno arco mostra o torque. A força de contato e o atrito com a mesa não são desenhados.</p>

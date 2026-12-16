@@ -24,6 +24,10 @@ export const REFERENCIAS = {
     citacao: 'EDWARDS et al., 2017',
     abnt: 'EDWARDS, B. F.; RIFFE, D. M.; JI, J.-Y.; BOOTH, W. A. Interactions between uniformly magnetized spheres. <strong>American Journal of Physics</strong>, v. 85, n. 2, p. 130-134, 2017.',
   },
+  furlani2001: {
+    citacao: 'FURLANI, 2001',
+    abnt: 'FURLANI, E. P. <strong>Permanent magnet and electromechanical devices</strong>: materials, analysis, and applications. San Diego: Academic Press, 2001.',
+  },
   griffiths2011: {
     citacao: 'GRIFFITHS, 2011',
     abnt: 'GRIFFITHS, D. J. <strong>Eletrodinâmica</strong>. 3. ed. São Paulo: Pearson, 2011.',

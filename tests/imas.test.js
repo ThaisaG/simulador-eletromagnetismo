@@ -1,15 +1,22 @@
 import { describe, it, expect } from 'vitest';
 import {
   campoDipolo,
+  LONGE_PRISMA,
   campoTotal,
   modulo,
 } from '../src/modulos/campo-magnetico/fisica.js';
+import {
+  campoNoCentroDoPrisma,
+  campoNoEixoDoPrisma,
+  campoPorCubinhos,
+} from './util-prisma.js';
 import {
   BARRA,
   DISCO,
   FERRADURA,
   TIPOS,
   amostrarContorno,
+  comprimentoDaBarra,
   contemPonto,
   criarIma,
   dipolosDoIma,
@@ -17,6 +24,7 @@ import {
   paraLocal,
   polosDoIma,
   paraMundo,
+  prismasDoIma,
   raioEnvolvente,
 } from '../src/modulos/campo-magnetico/imas.js';
 import { quebrar } from '../src/modulos/campo-magnetico/quebrar.js';
@@ -42,20 +50,127 @@ describe('Tipos de ímã', () => {
     expect(() => criarIma('cubo')).toThrow();
   });
 
-  for (const tipo of ['barra', 'disco']) {
-    it(`${tipo}: é um único dipolo no centro, igual à fórmula do dipolo`, () => {
-      const ima = criarIma(tipo, 0.02, -0.01, 1.1, 0.8);
-      const ds = dipolosDoIma(ima);
-      expect(ds).toHaveLength(1);
-      const f = montarFontes([ima]);
-      for (const [x, y] of [[0.1, 0.1], [-0.15, 0.02], [0.03, 0.2]]) {
+  it('disco: é um único dipolo no centro, igual à fórmula do dipolo', () => {
+    const ima = criarIma('disco', 0.02, -0.01, 1.1, 0.8);
+    const ds = dipolosDoIma(ima);
+    expect(ds).toHaveLength(1);
+    const f = montarFontes([ima]);
+    for (const [x, y] of [[0.1, 0.1], [-0.15, 0.02], [0.03, 0.2]]) {
+      const t = campoTotal(f, x, y);
+      const d = campoDipolo(ima, x, y);
+      quaseIgual(t.bx, d.bx);
+      quaseIgual(t.by, d.by);
+    }
+  });
+
+  it('barra: é um prisma de tamanho finito (sem dipolos), e bem longe é o dipolo do centro', () => {
+    const ima = criarIma('barra', 0.02, -0.01, 1.1, 0.8);
+    expect(dipolosDoIma(ima)).toEqual([]);
+    expect(prismasDoIma(ima)).toHaveLength(1);
+    const f = montarFontes([ima]);
+    for (const r of [0.6, 1, 3]) {
+      for (const ang of [0, 0.7, Math.PI / 2, 2.5]) {
+        const x = ima.x + r * Math.cos(ang);
+        const y = ima.y + r * Math.sin(ang);
         const t = campoTotal(f, x, y);
         const d = campoDipolo(ima, x, y);
-        quaseIgual(t.bx, d.bx);
-        quaseIgual(t.by, d.by);
+        // diferença relativa menor que ~(L/r)²
+        const erro = Math.hypot(t.bx - d.bx, t.by - d.by) / Math.hypot(d.bx, d.by);
+        expect(erro).toBeLessThan((BARRA.comprimento / r) ** 2);
       }
-    });
-  }
+    }
+  });
+});
+
+describe('Ímã em barra: prisma uniformemente magnetizado', () => {
+  /** Campo de uma barra a `z` da face Norte, no eixo, com o ímã girado. */
+  const noEixo = (ima, z) => {
+    const r = comprimentoDaBarra(ima) / 2 + z;
+    const b = campoTotal(montarFontes([ima]), ima.x + r * Math.cos(ima.angulo), ima.y + r * Math.sin(ima.angulo));
+    // componente ao longo do eixo (e a de lado, que deve ser nula)
+    const c = Math.cos(ima.angulo);
+    const s = Math.sin(ima.angulo);
+    return { eixo: b.bx * c + b.by * s, lado: -b.bx * s + b.by * c };
+  };
+
+  it('perto do polo, no eixo, é a fórmula analítica do ímã prismático', () => {
+    const ima = criarIma('barra', 0.03, 0.01, 0.6, 1.4);
+    for (const z of [0.0005, 0.001, 0.003, 0.005, 0.01, 0.02, 0.04, 0.1]) {
+      const b = noEixo(ima, z);
+      // (longe, a face do Sul já entra pela quadratura de Gauss: 1 em 10⁶)
+      quaseIgual(b.eixo, campoNoEixoDoPrisma(1.4, z), z < 0.08 ? 1e-12 : 1e-5);
+      expect(Math.abs(b.lado)).toBeLessThan(1e-12 * Math.abs(b.eixo));
+    }
+  });
+
+  it('também no polo Sul (o campo entra) e com polos invertidos', () => {
+    const ima = criarIma('barra', 0, 0, Math.PI, 1);
+    // ângulo π: o Norte está à esquerda; à direita fica o Sul
+    const z = 0.004;
+    const b = campoTotal(montarFontes([ima]), BARRA.comprimento / 2 + z, 0);
+    quaseIgual(b.bx, -campoNoEixoDoPrisma(1, z));
+  });
+
+  it('pedaços de barra: mesma magnetização, com as medidas do pedaço', () => {
+    const [sul, norte] = quebrar(criarIma('barra', 0, 0, 0, 1), 'atravessando', () => 999).pedacos;
+    // atravessando: metade do comprimento e metade do momento
+    expect(norte.fracao).toBe(0.5);
+    const z = 0.005;
+    quaseIgual(noEixo(norte, z).eixo, campoNoEixoDoPrisma(norte.momento, z, 0.5));
+    quaseIgual(noEixo(sul, z).eixo, campoNoEixoDoPrisma(sul.momento, z, 0.5));
+    const [dentro] = quebrar(criarIma('barra', 0, 0, 0, 1), 'ao-longo', () => 999).pedacos;
+    quaseIgual(noEixo(dentro, z).eixo, campoNoEixoDoPrisma(dentro.momento, z, 1, 0.5), 1e-6);
+  });
+
+  it('o dipolo pontual erra muito perto do polo: a barra finita é bem diferente', () => {
+    const ima = criarIma('barra', 0, 0, 0, 1);
+    const dipolo = (z) => campoDipolo(ima, BARRA.comprimento / 2 + z, 0).bx;
+    // a 2 mm do polo, o campo real é mais de 5 vezes o do dipolo pontual
+    expect(noEixo(ima, 0.002).eixo / dipolo(0.002)).toBeGreaterThan(5);
+    // a 1 cm, ainda cerca do triplo
+    expect(noEixo(ima, 0.01).eixo / dipolo(0.01)).toBeGreaterThan(2.5);
+  });
+
+  it('fora do eixo, perto do ímã: igual à soma de milhares de dipolos do volume', () => {
+    const ima = criarIma('barra', 0, 0, 0, 1);
+    const f = montarFontes([ima]);
+    for (const [x, y] of [[0.05, 0.005], [0.048, 0.015], [0.03, 0.02], [0, 0.025], [-0.06, -0.03], [0.1, 0.07]]) {
+      const t = campoTotal(f, x, y);
+      const c = campoPorCubinhos(1, x, y);
+      const erro = Math.hypot(t.bx - c.bx, t.by - c.by) / Math.hypot(c.bx, c.by);
+      expect(erro, `(${x}, ${y})`).toBeLessThan(2e-3);
+    }
+  });
+
+  it('dentro do ímã, B = μ0(H + M): no centro, a fórmula analítica, e B·n contínuo nas faces', () => {
+    const ima = criarIma('barra', 0, 0, 0, 1);
+    const f = montarFontes([ima]);
+    quaseIgual(campoTotal(f, 0, 0).bx, campoNoCentroDoPrisma(1));
+    expect(campoTotal(f, 0, 0).bx).toBeGreaterThan(0); // dentro, B vai do S para o N
+    const face = BARRA.comprimento / 2;
+    for (const y of [0, 0.004, -0.008]) {
+      const dentro = campoTotal(f, face - 1e-7, y).bx;
+      const fora = campoTotal(f, face + 1e-7, y).bx;
+      expect(Math.abs(dentro - fora) / Math.abs(fora)).toBeLessThan(1e-3);
+    }
+  });
+
+  it('longe das faces, a quadratura de Gauss dá o mesmo campo que a fórmula exata', () => {
+    // logo antes e logo depois do limite em que a conta muda
+    const ima = criarIma('barra', 0, 0, 0, 1);
+    const [p] = prismasDoIma(ima);
+    const limite = LONGE_PRISMA * Math.max(p.b, p.h);
+    for (const t of [0, 0.4, 1, 1.4]) {
+      const ponto = (e) => {
+        const x = p.a + (limite + e) * Math.cos(t);
+        const y = (limite + e) * Math.sin(t);
+        return campoTotal(montarFontes([ima]), x, y);
+      };
+      const a = ponto(-1e-9);
+      const b = ponto(1e-9);
+      expect(Math.hypot(a.bx - b.bx, a.by - b.by) / Math.hypot(a.bx, a.by)).toBeLessThan(5e-5);
+    }
+  });
 });
 
 describe('Ímã em ferradura', () => {

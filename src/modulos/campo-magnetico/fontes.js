@@ -11,6 +11,7 @@ import {
   criarIma,
   dipolosDoIma,
   polosDoIma,
+  prismasDoIma,
   raioEnvolvente,
 } from './imas.js';
 import {
@@ -24,6 +25,7 @@ import {
   segmentoDeLinhas,
   sobreACorrente,
 } from './correntes.js';
+import { LONGE_PRISMA_RAPIDO } from './fisica.js';
 
 export { ehCorrente };
 
@@ -79,9 +81,11 @@ export function partidaDasLinhas(obj, vista, escala) {
 }
 
 /**
- * Junta tudo o que é preciso para calcular o campo: dipolos e polos dos
- * ímãs, fios, espiras e solenoides das correntes e o campo uniforme (Terra).
- * `rapido`: cálculo mais leve longe dos solenoides (para as linhas).
+ * Junta tudo o que é preciso para calcular o campo: dipolos, prismas e
+ * polos dos ímãs, fios, espiras e solenoides das correntes e o campo
+ * uniforme (Terra).
+ * `rapido`: cálculo mais leve longe dos solenoides e das barras (para as
+ * linhas).
  */
 export function montarFontes(objetos, uniforme = null, rapido = false) {
   // proteção: um objeto com posição, ângulo ou intensidade inválidos (NaN ou
@@ -96,6 +100,8 @@ export function montarFontes(objetos, uniforme = null, rapido = false) {
   const so = (lista) => lista.filter(numerosFinitos);
   return {
     dipolos: so(imas.flatMap(dipolosDoIma)),
+    // nas linhas, a quadratura de Gauss das faces da barra começa mais perto
+    prismas: so(imas.flatMap(prismasDoIma)).map((p) => (rapido ? { ...p, longe: LONGE_PRISMA_RAPIDO } : p)),
     polos: so(imas.flatMap(polosDoIma)),
     fios: so(correntes.flatMap((c) => c.fios)),
     espiras: so(correntes.flatMap((c) => c.espiras)),
