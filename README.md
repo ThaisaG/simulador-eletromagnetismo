@@ -127,22 +127,36 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   proporcional ao tamanho, atrito com a mesa e amortecimento; os contatos são
   resolvidos por impulsos, com atrito entre os ímãs.
 - **Materiais no campo magnético**: em **Adicionar → Materiais** (ou em
-  **Aplicações → 🧪 Materiais no campo magnético**) abre uma cena com um
-  **eletroímã** de corrente ajustável (0 a 10 A, começa em 2 A) e pequenas
-  esferas penduradas como pêndulos. As amostras podem ser de:
-  - ferromagnéticos: ferro, níquel, cobalto, gadolínio, magnetita e um ímã de
-    neodímio;
-  - alumínio, cobre, água, bismuto e grafite pirolítico;
-  - um supercondutor.
-
-  Cada amostra vira um pequeno ímã induzido (m ∝ χ·V·B/μ0, com saturação nos
-  ferromagnéticos) e mostra a **seta da força**; arraste o ponto de
-  apoio para aproximar ou afastar. As linhas de campo se concentram dentro do
-  ferro, quase não mudam no alumínio e no cobre e são expulsas do supercondutor.
-  - **Ferro**: "ferro doce" (perde a magnetização) ou "aço" (fica magnetizado,
-    com botão de desmagnetizar).
-  - **Temperatura e pêndulo de Curie**: cada ferromagnético tem um controle de
-    temperatura, com a sua temperatura de Curie Tc:
+  **Aplicações → 🧪 Materiais no campo magnético**) abre uma **bancada de
+  laboratório** vista de lado: um ímã à esquerda e, logo ao lado do polo Norte,
+  uma esfera do material pendurada por um fio num suporte (haste e braço).
+  - **Fonte do campo** (painel "Fonte"):
+    - **Ímã de neodímio** (padrão): um bloco de 3 × 2 × 2 cm com Br = 1,2 T,
+      calculado como prisma (polos espalhados pelas faces, integrados
+      exatamente), com cerca de 510 mT junto à face N (o valor aparece no
+      apoio do ímã). Arraste o ímã (ou use o controle "Distância" ou as setas
+      do teclado) para aproximá-lo ou afastá-lo do fio (1,2 a 12 cm); a vista
+      se abre se ele for longe.
+    - **Eletroímã**: corrente ajustável (0 a 10 A, começa em 2 A) e botão
+      **Ligar/Desligar**.
+  - **Resultado em destaque**: o fio se inclina suavemente para o ímã, para
+    longe dele ou quase nada. Uma linha tracejada vertical marca a posição do
+    fio sem campo, com o ângulo do desvio escrito ao lado, e um selo grande
+    mostra **ATRAÍDA** (azul), **REPELIDA** (laranja) ou **QUASE NADA**
+    (cinza; desvio de equilíbrio abaixo de 1°). A seta da força fica ao lado
+    da amostra (nunca em cima do ímã), com o valor em newtons.
+  - **Materiais** (um só menu): ferro, níquel, cobalto, gadolínio, magnetita,
+    ímã de neodímio, alumínio, cobre, água, bismuto, grafite pirolítico e
+    supercondutor; no mesmo menu, as montagens **Comparar 4 materiais**,
+    **Grafite pirolítico levitando** e **Supercondutor levitando**.
+  - **Ferro doce / Aço** e o **teste do clipe**: com o ferro, um clipe de papel
+    fica num pedestal ao lado da amostra. Perto do ímã, os dois ferros o
+    puxam. Afastando o ímã (ou desligando o eletroímã), o aço continua
+    magnetizado e segura o clipe; o ferro doce não.
+  - **Temperatura** (com **🔥 Maçarico** e **❄ Nitrogênio líquido**): ao mudar
+    a temperatura, aparece um termômetro ao lado da amostra, e o metal fica
+    incandescente quando muito quente. Cada ferromagnético tem a sua
+    temperatura de Curie Tc:
     - ferro: 770 °C;
     - níquel: 358 °C;
     - cobalto: 1115 °C;
@@ -152,35 +166,33 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
 
     Acima de Tc, o material vira paramagnético, com a susceptibilidade da lei de
     Curie–Weiss, χ = C/(T − Tc). Por exemplo, o ferro a 1000 °C tem χ ≈ 0,01. A
-    atração cai centenas a milhares de vezes, sem ampliação, e a amostra se solta
-    e volta a pender do fio. Ao esfriar, ela é atraída e encosta de novo.
-
-    O painel mostra a força no mesmo lugar abaixo de Tc e agora, com a mensagem
-    "Acima da temperatura de Curie, o ferro deixou de ser ferromagnético: a
-    atração ficou … vezes mais fraca". A palavra (milhares, centenas ou
-    dezenas) segue a razão calculada.
-
-    O ímã de neodímio aquecido acima de Tc perde a magnetização para sempre:
-    resfriado longe de outros ímãs, não volta a ser ímã, mas ainda é atraído
-    pelo eletroímã.
+    atração cai centenas a milhares de vezes, sem ampliação, e aparece o aviso
+    "Passou da temperatura de Curie: o ferro deixou de ser atraído com força".
+    O ímã de neodímio aquecido acima de Tc perde a magnetização para sempre.
   - **Contato com o ímã**: a cada passo, a força magnética ao longo do arco do
     pêndulo é comparada com o peso, que puxa de volta. A amostra só continua
     encostada enquanto a atração vence; se ela enfraquece, a amostra se solta.
   - **Paramagnéticos e diamagnéticos** à temperatura ambiente (alumínio, cobre,
     água, bismuto e grafite): o efeito é ampliado 1000× com o aviso
     "Efeito ampliado para ficar visível: na realidade, é milhares de vezes mais
-    fraco que no ferro."; a opção **Ver o efeito em tamanho real** tira a
-    ampliação.
-  - **🔍 Ver por dentro** em cada amostra: domínios (ferro), átomos que se
-    alinham um pouco (para), órbitas com pequenos ímãs opostos ao campo (dia) e
-    correntes na superfície com B = 0 (supercondutor).
-  - **Comparar todos**: ferro, alumínio, bismuto e supercondutor lado a lado, à
-    mesma distância, com a pergunta para pensar e a resposta.
+    fraco que no ferro."; a opção **Tamanho real** tira a ampliação.
+  - **Linhas de campo** (desligadas no início): poucas linhas finas, só entre o
+    polo e a amostra. Elas se concentram dentro do ferro e contornam o
+    supercondutor.
+  - **Gaussímetro** (sonda que se arrasta) e **Ver por dentro**: domínios
+    (ferro), átomos que se alinham um pouco (para), órbitas com pequenos ímãs
+    opostos ao campo (dia) e correntes na superfície com B = 0 (supercondutor).
+  - **Comparar 4 materiais**: ferro, alumínio, bismuto e supercondutor em quatro
+    bancadas iguais, lado a lado, cada uma com o seu selo (no celular, uma por
+    vez, com setas).
   - **Grafite levitando**: uma placa de grafite pirolítico flutua sobre uma grade
     de ímãs de neodímio (bismuto, cobre e alumínio não flutuam).
-  - **Supercondutor**: abaixo de 92 K expulsa o campo (efeito Meissner) e
-    flutua sobre um ímã de neodímio; aquecido, cai.
-  - **Gaussímetro**: mede o campo dentro e perto das amostras.
+  - **Supercondutor levitando**: abaixo de 92 K expulsa o campo (efeito
+    Meissner) e flutua sobre um ímã de neodímio; aquecido, cai.
+  - **ⓘ O que está acontecendo?**: as explicações (o tipo de material, a
+    ampliação, os ímãs de neodímio usados nas demonstrações reais do bismuto e
+    do grafite, o teste do clipe e a pergunta para pensar) ficam numa janela,
+    fora do painel.
 - **Correntes elétricas**: **Fio**, **Espira** e **Solenoide**, no menu
   **Adicionar**, colocam
   na tela fontes de campo feitas de fio com corrente (ímãs e correntes, juntos,
@@ -377,7 +389,7 @@ deitado), o simulador muda o jeito de mostrar as coisas, sem mudar a física:
 - **Caixas de explicação** ("Como é calculado?", "Como as forças são
   calculadas?", "Mais informações", "Pergunta para pensar"): ocupam no máximo
   um terço da tela e fecham ao tocar fora.
-- **Materiais**: em "Comparar todos", um quadro de material por vez, com abas
+- **Materiais**: em "Comparar 4 materiais", uma bancada por vez, com abas
   e setas (Ferro, Alumínio, Bismuto, Supercondutor). O painel vai para baixo e
   pode ser recolhido, como o da Ressonância Magnética.
 - **Celular deitado**: a simulação fica à esquerda e os controles à direita.
@@ -668,6 +680,10 @@ outras coisas:
   aço fica magnetizado e o ferro doce não; dentro do supercondutor B = 0 e dentro
   do ferro o campo é cerca de 3× o de fora; o supercondutor levita só abaixo de
   Tc e só o grafite flutua sobre a grade de neodímio;
+- o **ímã de neodímio em bloco** e o **teste do clipe** (`materiais.test.js`):
+  cerca de 0,5 T junto à face, o mesmo valor da fórmula exata do prisma no
+  eixo; o aço afastado do ímã segura o clipe e o ferro doce não; o selo
+  (atraída, repelida ou quase nada) segue o sinal da força e o limiar de 1°;
 - o **pêndulo de Curie** (`materiais.test.js`):
   - ferro a 25 °C encosta no ímã; ferro a 1000 °C se solta e volta a pender;
     ferro resfriado de 1000 °C para 25 °C volta a encostar;
@@ -730,10 +746,10 @@ src/modulos/ressonancia/           cena Ressonância Magnética (Aplicações)
   desenho.js                       desenho do aparelho, prótons, bobina e campo B1
   cena.js                          modos Aula e Livre, controles e animação
 src/modulos/materiais/             cena Materiais no campo magnético
-  fisica.js                        susceptibilidades, magnetização, força, pêndulos e levitação
-  textos.js                        descrições, aviso de ampliação e pergunta para pensar
-  desenho.js                       eletroímã, amostras, setas de força, lupa e levitação
-  cena.js                          abas, controles, arrastes e animação
+  fisica.js                        susceptibilidades, magnetização, força, ímãs, pêndulos, clipe e levitação
+  textos.js                        descrições, aviso de ampliação, neodímio, clipe e pergunta
+  desenho.js                       bancada, ímãs, amostras, selo, termômetro, clipe, lupa e levitação
+  cena.js                          painel, montagens, arrastes, janela ⓘ e animação
 tests/                             testes automáticos
 ```
 

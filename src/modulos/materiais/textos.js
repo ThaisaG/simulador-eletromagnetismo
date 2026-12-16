@@ -35,3 +35,20 @@ export const RESPOSTA =
 
 export const NOTA_MODELO =
   'Modelo simplificado: cada amostra vira um pequeno ímã induzido pelo campo (m ∝ χ·V·B/μ0), com saturação no ferro.';
+
+/** Sobre os ímãs de neodímio (aparece em "O que está acontecendo?"). */
+export const NOTA_NEODIMIO =
+  'Os ímãs de neodímio (uma liga de neodímio, ferro e boro) são os ímãs permanentes mais fortes que existem: um bloco pequeno, como o desta cena (3 × 2 × 2 cm), tem cerca de 0,5 T junto à face. São eles que se usam nas demonstrações reais de diamagnetismo: um ímã de neodímio afasta visivelmente uma bolinha de bismuto pendurada, e uma grade deles faz uma placa de grafite pirolítico levitar.';
+
+/** Sobre a memória do aço (o clipe). */
+export const NOTA_CLIPE =
+  'Teste do clipe: depois de afastar o ímã (ou de desligar o eletroímã), o aço continua magnetizado e segura o clipe; o ferro doce perde quase toda a magnetização e o clipe cai. É por isso que os ímãs permanentes são de aço (ou de ligas especiais), e os núcleos de eletroímãs, de ferro doce.';
+
+/**
+ * Mensagem para quando um ferromagnético passa da temperatura de Curie.
+ * `nomeNaFrase`: "o ferro", "a magnetita"...
+ */
+export function mensagemPassouCurie(nomeNaFrase) {
+  const atraido = nomeNaFrase.startsWith('a ') ? 'atraída' : 'atraído';
+  return `Passou da temperatura de Curie: ${nomeNaFrase} deixou de ser ${atraido} com força`;
+}
