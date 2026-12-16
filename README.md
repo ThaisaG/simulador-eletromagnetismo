@@ -93,8 +93,8 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   simulação usa passos de tempo menores. A força entre dois ímãs é sempre igual e
   oposta nos dois (um ímã nunca sofre força nem torque do próprio campo).
   Proteções: os pedaços de um ímã quebrado já nascem separados por uma folga; a
-  força entre ímãs muito próximos tem um limite (distância mínima de 4 mm entre
-  os dipolos internos); a velocidade e o giro dos ímãs têm um máximo; nenhum ímã
+  força entre discos e ferraduras muito próximos tem um limite (distância mínima
+  de 4 mm entre os dipolos internos); a velocidade e o giro dos ímãs têm um máximo; nenhum ímã
   sai da área visível; e, se alguma posição, ângulo, momento, força ou campo
   virar NaN ou infinito, o passo é descartado, o ímã volta à última posição
   válida e um aviso aparece no console.
@@ -105,8 +105,10 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   - **Forças**: mostra ou esconde as setas roxas da força em cada ímã (com o valor
     em newtons) e um pequeno arco indicando o torque.
   - **ⓘ Como as forças são calculadas?**: painel com duas abas, **Básico**
-    (para alunos do Ensino Médio) e **Avançado** (dipolos de 1 cm, U = −m·B
-    com suavização ε, F = −∇U numérico, τ = m × B + r × F, 3ª lei de Newton).
+    (para alunos do Ensino Médio) e **Avançado** (o mesmo modelo de ímã do campo:
+    polos espalhados pelas faces da barra com F = q·B, dipolos de 1 cm na ferradura com
+    U = −m·B e suavização ε, F = −∇U numérico, τ = m × B + r × F, 3ª lei de
+    Newton).
     Mostra também, ao vivo, para o ímã selecionado: o momento magnético, a
     força resultante, o torque e uma tabela com a força de cada outro ímã (e de
     cada corrente) sobre ele, que somadas dão a seta roxa.
@@ -114,11 +116,14 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
     norte virado para o polo norte do outro, o que acontece primeiro: ele se
     afasta ou ele gira?", com a resposta.
 
-  Como é calculado: cada ímã é dividido em pequenos dipolos (cerca de 1 cm). A
-  energia de cada par é U = −m·B; a força é F = ∇(m·B), calculada numericamente,
-  e o torque τ = m × B. Como a energia do par é simétrica, as forças obedecem à
-  3ª lei de Newton (F_AB = −F_BA). Bem de perto, o campo de cada dipolo é
-  suavizado para a força não explodir no contato. Cada ímã tem massa
+  Como é calculado: com o mesmo modelo de ímã das linhas, bússolas e gaussímetro.
+  Quem está perto de uma barra sente o campo exato dela: nos dipolos, F = ∇(m·B)
+  (numérica) e τ = m × B; nos polos das faces de outra barra (4 pontos de Gauss
+  por face), F = q·B. Entre discos e ferraduras (divididos em dipolos de cerca de
+  1 cm), a energia de cada par é U = −m·B, com o campo de cada dipolo suavizado
+  bem de perto para a força não explodir no contato. Cada par é calculado uma vez
+  só, então as forças obedecem à 3ª lei de Newton (F_AB = −F_BA) e os torques
+  conservam o momento angular. Cada ímã tem massa
   proporcional ao tamanho, atrito com a mesa e amortecimento; os contatos são
   resolvidos por impulsos, com atrito entre os ímãs.
 - **Materiais no campo magnético**: em **Adicionar → Materiais** (ou em
@@ -252,8 +257,9 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
     no painel "Como é calculado?".
   - **Fórmulas**, em duas abas:
     - **Básico**: superposição, as fórmulas de cada fonte e o limite do modelo.
-    - **Avançado**: a fórmula do dipolo, os polos da ferradura, a lei de
-      Biot–Savart e os eixos da sonda.
+    - **Avançado**: a fórmula do dipolo, o ímã em barra de tamanho finito
+      (polos espalhados pelas faces e a fórmula do campo no eixo de um ímã prismático), os
+      polos da ferradura, a lei de Biot–Savart e os eixos da sonda.
 - **Gráfico B × tempo** (**Medir → Gráfico**): enquanto o gráfico está aberto, o
   gaussímetro selecionado (ou o primeiro) grava Bx, By e |B| 10 vezes por segundo.
   Mova a sonda ou os ímãs e veja as curvas mudarem. Os botões ⏸/▶ pausam e
@@ -443,14 +449,35 @@ Você só precisa fazer a instalação uma vez.
 
 ## Física usada
 
-**Ímã em barra e ímã em disco** são modelados como um **dipolo magnético** de
-momento *m* (a "força" do ímã, em A·m²). O campo em um ponto à posição **r** do
-centro do ímã é
+**Ímã em disco** é modelado como um **dipolo magnético** de momento *m* (a
+"força" do ímã, em A·m²). O campo em um ponto à posição **r** do centro do ímã é
 
 B = (μ₀ / 4π) · [3(**m**·**r̂**)**r̂** − **m**] / r³
 
 No eixo do ímã isso dá B = μ₀ m / (2π r³), e no plano do meio (equador),
-B = μ₀ m / (4π r³).
+B = μ₀ m / (4π r³). Todo ímã, visto de longe, tem esse campo.
+
+**Ímã em barra** é um ímã de **tamanho finito**: um prisma de 8 cm × 2 cm × 1 cm
+**magnetizado por igual**, com M = m/V. A magnetização uniforme equivale a
+dois polos espalhados por igual pelas faces das pontas (intensidade +M por área
+na face Norte, −M na face Sul). O campo de cada face retangular tem fórmula exata (com atan e
+asinh, em `somarPrisma`, `fisica.js`), calculada no plano do meio da altura do
+ímã; dentro do ímã soma-se μ₀M, para as linhas de B continuarem por dentro. No
+eixo, a uma distância z da face do polo, isso dá a fórmula clássica do ímã
+prismático (seção 2a × 2b, comprimento L, Br = μ₀M):
+
+B = (Br/π) · [atan(ab / (z√(a² + b² + z²))) − atan(ab / ((z+L)√(a² + b² + (z+L)²)))]
+
+Longe, é o dipolo de cima (a diferença cai com (L/r)²: 0,3% a 1 m); perto do
+polo, o campo é bem maior que o do dipolo (cerca de 5 vezes a 1 cm da face).
+Escolhemos os polos espalhados pelas faces, e não uma fileira de dipolos ao longo do eixo,
+porque elas são o resultado exato para um ímã magnetizado por igual: a fileira
+de dipolos equivale, somada, a um polo pontual no centro de cada face, que
+exagera o campo a menos de 1 ou 2 cm do polo. Para poupar contas (celular), a
+mais de 12 cm de uma face a integral é feita com 4 pontos de Gauss (diferença
+menor que 0,005%); assim as linhas de campo custam o mesmo que com o dipolo.
+O mesmo modelo é usado nas linhas, bússolas, gaussímetro, painel "Como é
+calculado?" e nas forças entre ímãs.
 
 **Ímã em ferradura** é como um ímã em barra dobrado em "U". Um ímã fino
 magnetizado ao longo do comprimento produz o mesmo campo que dois **polos
@@ -496,7 +523,8 @@ Bx = bx · cos a + by · sen a  e  By = bx · sen a − by · cos a
 
 (bx e by são as componentes do campo na tela, com y para baixo, no ponto da
 ponta da sonda). A curva teórica do gráfico
-B × distância é a de dipolos ideais: B = (μ₀ / 4π) · |3(m·r̂)r̂ − m| / r³, que
+B × distância é a de dipolos ideais (para a barra também: perto do polo, a curva
+simulada fica acima da teórica): B = (μ₀ / 4π) · |3(m·r̂)r̂ − m| / r³, que
 vale μ₀m/(2π r³) no eixo e μ₀m/(4π r³) no equador. O momento m é o do ímã (para a
 ferradura, a soma dos polos) ou N·I·πR² (espira e solenoide). A inclinação na
 escala log × log é calculada por regressão linear de log B contra log d.
@@ -532,7 +560,10 @@ outras coisas:
   anulam o campo no meio; o campo da Terra é somado corretamente
   (`superposicao.test.js`);
 - os tipos de ímã: a ferradura vista de longe é igual a um dipolo, e entre as pontas
-  o campo vai do Norte para o Sul (`imas.test.js`);
+  o campo vai do Norte para o Sul; o **ímã em barra** confere, no eixo perto do
+  polo, com a fórmula analítica do ímã prismático (também para os pedaços), fora
+  do eixo com a soma de milhares de dipolos do volume, no centro com B = Br menos
+  o campo das faces, e longe com o dipolo (`imas.test.js`, `util-prisma.js`);
 - a **versão para celular** (`celular.test.js`): a escolha da versão é salva e
   desfeita ao voltar para a versão do aparelho; o botão leva à outra versão; celulares de 360 a 430 px, em pé e deitados, usam a
   versão para celular e o computador não; a moldura aparece só no computador;

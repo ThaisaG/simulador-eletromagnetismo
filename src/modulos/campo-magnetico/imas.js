@@ -17,8 +17,14 @@
  *    e também grupo (o ímã original) e origem: onde fica o ponto (x, y)
  *    do pedaço no referencial do ímã original.
  *
- * Para calcular o campo:
- *  - barra e disco: um dipolo magnético pontual no centro (ver fisica.js);
+ * Para calcular o campo (o mesmo modelo nas linhas, bússolas, gaussímetro
+ * e nas forças entre ímãs, ver interacao.js):
+ *  - barra (ou pedaço de barra): um prisma uniformemente magnetizado, de
+ *    tamanho finito. A magnetização uniforme equivale a dois polos
+ *    espalhados por igual pelas faces N e S; o campo dessas
+ *    faces tem fórmula exata (somarPrisma, em fisica.js). Perto dos polos
+ *    o campo é o de uma barra real de 8 cm; longe, o de um dipolo;
+ *  - disco: um dipolo magnético pontual no centro (ver fisica.js);
  *  - ferradura: dois polos magnéticos nas pontas, Norte (+q) e Sul (−q).
  *    Um ímã fino magnetizado ao longo do seu comprimento (como uma barra
  *    dobrada em "U") produz exatamente esse campo. O momento magnético
@@ -34,7 +40,12 @@ export const TIPOS = {
 };
 
 /** Dimensões, em metros. */
-export const BARRA = { comprimento: 0.08, largura: 0.02 };
+export const BARRA = {
+  comprimento: 0.08,
+  largura: 0.02,
+  /** altura do ímã, fora do plano da mesa (só entra no cálculo do campo) */
+  espessura: 0.01,
+};
 export const DISCO = { raio: 0.015 };
 export const FERRADURA = {
   pontaX: 0.035, // x local das pontas (polos)
@@ -219,14 +230,50 @@ function medidasDaForma(ima) {
 /**
  * Dipolos (no referencial do mundo) que representam o ímã.
  * Devolve [{ x, y, mx, my }], com o momento em A·m².
- * Barra (ou pedaço) e disco: um dipolo no centro. Metade de disco: um
- * dipolo no centro de massa da metade, que é o ponto (x, y) dela.
+ * Disco: um dipolo no centro. Metade de disco: um dipolo no centro de
+ * massa da metade, que é o ponto (x, y) dela. A barra não usa dipolos
+ * (ver prismasDoIma) e a ferradura usa polos (ver polosDoIma).
  */
 export function dipolosDoIma(ima) {
-  if (ima.tipo === 'ferradura') return [];
+  if (ima.tipo !== 'disco') return [];
+  return [dipoloEquivalente(ima)];
+}
+
+/**
+ * O dipolo pontual equivalente ao ímã visto de longe (barra ou disco), no
+ * centro dele: { x, y, mx, my }. É a "curva teórica" do gráfico.
+ */
+export function dipoloEquivalente(ima) {
   const c = Math.cos(ima.angulo);
   const s = Math.sin(ima.angulo);
-  return [{ x: ima.x, y: ima.y, mx: ima.momento * c, my: ima.momento * s }];
+  return { x: ima.x, y: ima.y, mx: ima.momento * c, my: ima.momento * s };
+}
+
+/** Volume (m³) de uma barra ou de um pedaço dela. */
+export function volumeDaBarra(ima) {
+  return comprimentoDaBarra(ima) * larguraDaBarra(ima) * BARRA.espessura;
+}
+
+/**
+ * Prismas (ímãs em barra) que representam o ímã, para somarPrisma
+ * (fisica.js): [{ x, y, ux, uy, a, b, h, sigma }]. O pedaço de barra tem
+ * a mesma magnetização M = m/V do ímã inteiro (o momento dele é
+ * proporcional ao volume), só com outras medidas.
+ */
+export function prismasDoIma(ima) {
+  if (ima.tipo !== 'barra') return [];
+  return [
+    {
+      x: ima.x,
+      y: ima.y,
+      ux: Math.cos(ima.angulo),
+      uy: Math.sin(ima.angulo),
+      a: comprimentoDaBarra(ima) / 2,
+      b: larguraDaBarra(ima) / 2,
+      h: BARRA.espessura / 2,
+      sigma: ima.momento / volumeDaBarra(ima),
+    },
+  ];
 }
 
 /** Distância entre os polos da ferradura (m). */
@@ -245,7 +292,7 @@ const RECUO_POLO = 0.003;
  * Devolve [{ x, y, q }], com q em A·m (q > 0: Norte; q < 0: Sul).
  *
  * A ferradura é magnetizada ao longo da linha central, da ponta Sul para
- * a ponta Norte. A "carga" de um polo é a magnetização vezes a área da
+ * a ponta Norte. A intensidade de um polo é a magnetização vezes a área da
  * face: não depende do comprimento do pedaço. Um pedaço com uma fração
  * fu do comprimento e fw da espessura tem momento m·fu·fw (proporcional
  * ao tamanho) e polos de q = m·fw/d nas duas faces das pontas dele.
@@ -295,9 +342,14 @@ export function circulosDeLinhas(ima) {
   ];
 }
 
-/** Junta os dipolos e polos de todos os ímãs e o campo uniforme (Terra). */
+/** Junta os dipolos, prismas e polos de todos os ímãs e o campo uniforme (Terra). */
 export function montarFontes(imas, uniforme = null) {
-  return { dipolos: imas.flatMap(dipolosDoIma), polos: imas.flatMap(polosDoIma), uniforme };
+  return {
+    dipolos: imas.flatMap(dipolosDoIma),
+    prismas: imas.flatMap(prismasDoIma),
+    polos: imas.flatMap(polosDoIma),
+    uniforme,
+  };
 }
 
 /**

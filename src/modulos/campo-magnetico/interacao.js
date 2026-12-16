@@ -2,21 +2,26 @@
  * Interação entre ímãs: os ímãs deslizam e giram sobre uma mesa lisa,
  * vista de cima, empurrados e girados pelo campo das outras fontes.
  *
- * Modelo de força (só para o movimento; o campo desenhado e medido
- * continua o de imas.js):
- *  - cada ímã (ou pedaço) é dividido em pequenos ímãs, dipolos de cerca
- *    de 1 cm: a barra, ao longo do comprimento; a ferradura, ao longo da
- *    linha central (seguindo a curva); o disco é um dipolo só. Assim o
- *    campo perto das pontas fica parecido com o de dois polos;
- *  - entre dois dipolos a e b, a energia é U = −m_a·B_b, com o campo do
- *    dipolo "suavizado" a curta distância: r³ vira (r² + ε²)^(3/2), em que
- *    ε é mais ou menos metade do tamanho do pedacinho. Longe (r ≫ ε) é a
- *    fórmula do dipolo; perto, a força não cresce sem limite;
- *  - força: F = ∇(m·B), calculada numericamente (diferenças centrais);
- *    como U depende só de r_a − r_b, a força de A sobre B é exatamente
- *    oposta à de B sobre A (3ª lei de Newton);
- *  - torque: τ = m × B em cada dipolo, mais r × F (a força num dipolo
- *    fora do centro de massa também faz girar);
+ * Modelo de força (o mesmo modelo de ímã do campo desenhado e medido,
+ * imas.js):
+ *  - ímã em barra (ou pedaço): prisma uniformemente magnetizado, com as
+ *    os polos N e S espalhados pelas faces das pontas. Quando um ímã sente o
+ *    campo de uma barra, esse campo é calculado com a fórmula exata das
+ *    faces (somarPrisma, em fisica.js), o mesmo das bússolas e do
+ *    gaussímetro. Os polos da própria barra entram como pontos de Gauss
+ *    ao longo de cada face (no plano do meio), cada um com força F = q·B;
+ *  - disco: um dipolo; ferradura: dipolos de cerca de 1 cm ao longo da
+ *    linha central (seguindo a curva), que somados equivalem aos polos
+ *    nas pontas. Entre dois desses dipolos a e b, a energia é
+ *    U = −m_a·B_b, com o campo do dipolo "suavizado" a curta distância:
+ *    r³ vira (r² + ε²)^(3/2), com ε mais ou menos metade do pedacinho;
+ *  - força num dipolo: F = ∇(m·B), calculada numericamente (diferenças
+ *    centrais); num pedacinho de polo, de intensidade q: F = q·B;
+ *  - cada par de ímãs é calculado uma vez só: a força de A sobre B é
+ *    exatamente oposta à de B sobre A (3ª lei de Newton), e os torques
+ *    dos dois somam zero (conservação do momento angular);
+ *  - torque: τ = m × B em cada dipolo, mais r × F (a força num dipolo ou
+ *    num pedacinho de polo fora do centro de massa também faz girar);
  *  - fontes de corrente (fio, espira, solenoide) ficam paradas: o campo
  *    delas (lei de Biot–Savart) age sobre os ímãs do mesmo jeito.
  *    O campo da Terra não entra: é fraco demais para mover os ímãs.
@@ -37,7 +42,7 @@
  * (por exemplo, logo depois de um corte), as posições são separadas aos
  * poucos, sem dar velocidade aos ímãs (assim nada ganha energia).
  */
-import { MU0 } from './fisica.js';
+import { MU0, somarPrisma } from './fisica.js';
 import {
   COMPRIMENTO_FERRADURA,
   DISCO,
@@ -50,6 +55,7 @@ import {
   contornoLocal,
   larguraDaBarra,
   pontoDaFerradura,
+  prismasDoIma,
   raioEnvolvente,
   trechoDaFerradura,
 } from './imas.js';
@@ -118,8 +124,19 @@ export const MESA = {
   distanciaMinima: 0.004,
 };
 
-/** Tamanho dos pedacinhos (dipolos) em que cada ímã é dividido (m). */
+/** Tamanho dos pedacinhos (dipolos) em que a ferradura é dividida (m). */
 const PEDACINHO = 0.01;
+
+/**
+ * Pontos e pesos de Gauss–Legendre (4 pontos, em −1…1): onde ficam as
+ * pedacinhos de polo de cada face de uma barra, ao longo da largura.
+ */
+const GAUSS = [
+  [-0.8611363115940526, 0.34785484513745385],
+  [-0.33998104358485626, 0.6521451548774457],
+  [0.33998104358485626, 0.6521451548774457],
+  [0.8611363115940526, 0.34785484513745385],
+];
 
 // ---- Forma do corpo: dipolos, massa, centro de massa e círculos de colisão ----
 
@@ -192,9 +209,10 @@ function prepararPoligono(pts) {
 
 /**
  * Corpo de um ímã, no referencial dele (relativo ao ponto x, y, sem
- * girar), para o momento magnético 1 A·m² (os dipolos são multiplicados
- * pelo momento do ímã):
+ * girar), para o momento magnético 1 A·m² (dipolos e polos são
+ * multiplicados pelo momento do ímã):
  *  - dipolos: [{ x, y, mx, my }] e eps (m, a suavização);
+ *  - polos: [{ x, y, q }] (só a barra: pedacinhos dos polos das faces N e S);
  *  - centro: centro de massa; fracao: do volume do ímã inteiro;
  *  - giro: raio de giração (m), I = massa · giro²;
  *  - formas: polígonos convexos que cobrem o ímã (para as colisões).
@@ -204,13 +222,16 @@ export function corpoDoIma(ima) {
   let c = corpos.get(chave);
   if (c) return c;
   const dipolos = [];
-  let eps;
+  const polos = [];
+  let eps = 0;
   if (ima.tipo === 'barra') {
+    // intensidade do polo de cada face: M·área = m/L (+ no N, − no S), repartida entre
+    // os pontos de Gauss ao longo da largura: Σ q·r = m
     const L = comprimentoDaBarra(ima);
     const W = larguraDaBarra(ima);
-    const n = Math.max(1, Math.round(L / PEDACINHO));
-    for (let i = 0; i < n; i++) dipolos.push({ x: -L / 2 + ((i + 0.5) * L) / n, y: 0, mx: 1 / n, my: 0 });
-    eps = 0.6 * Math.max(L / n, W / 2);
+    for (const lado of [1, -1]) {
+      for (const [t, peso] of GAUSS) polos.push({ x: (lado * L) / 2, y: (t * W) / 2, q: (lado * peso) / (2 * L) });
+    }
   } else if (ima.tipo === 'disco') {
     dipolos.push({ x: 0, y: 0, mx: 1, my: 0 });
     eps = (ima.metade === undefined ? 0.6 : 0.5) * DISCO.raio;
@@ -258,7 +279,7 @@ export function corpoDoIma(ima) {
   const giro = Math.sqrt(r2 / n);
   const formas = formasDoIma(ima);
   eps = Math.max(eps, MESA.distanciaMinima);
-  c = { dipolos, eps, centro, giro, formas, fracao: fracaoDoVolume(ima) };
+  c = { dipolos, polos, eps, centro, giro, formas, fracao: fracaoDoVolume(ima) };
   corpos.set(chave, c);
   return c;
 }
@@ -292,6 +313,18 @@ export function dipolosNoMundo(ima) {
     mx: m * (d.mx * c - d.my * s),
     my: m * (d.mx * s + d.my * c),
     eps: corpo.eps,
+  }));
+}
+
+/** Os pedacinhos dos polos das faces do ímã no mundo: [{ x, y, q }] (só a barra). */
+export function polosNoMundo(ima) {
+  const corpo = corpoDoIma(ima);
+  const c = Math.cos(ima.angulo);
+  const s = Math.sin(ima.angulo);
+  return corpo.polos.map((d) => ({
+    x: ima.x + d.x * c - d.y * s,
+    y: ima.y + d.x * s + d.y * c,
+    q: ima.momento * d.q,
   }));
 }
 
@@ -340,19 +373,97 @@ const cruz = (rx, ry, f) => rx * f.fy - ry * f.fx;
 // ---- Forças e torques em todos os ímãs ----
 
 /**
+ * Campo (T) da barra `p` (de prismasDoIma) que age sobre outro ímã no
+ * ponto (x, y): só μ0·H, sem o μ0·M de dentro do ímã. Um ponto que, por
+ * arredondamento ou numa leve sobreposição, caiu dentro da barra é levado
+ * para a superfície mais próxima, do lado de fora (onde o outro ímã está).
+ */
+function campoDaBarraSobre(p, x, y) {
+  const dx = x - p.x;
+  const dy = y - p.y;
+  const xl = dx * p.ux + dy * p.uy;
+  const yl = -dx * p.uy + dy * p.ux;
+  const fx = p.a - Math.abs(xl);
+  const fy = p.b - Math.abs(yl);
+  if (fx > 0 && fy > 0) {
+    // dentro: sai pelo lado mais próximo
+    let nx = xl;
+    let ny = yl;
+    if (fx < fy) nx = Math.sign(xl || 1) * p.a;
+    else ny = Math.sign(yl || 1) * p.b;
+    x = p.x + nx * p.ux - ny * p.uy;
+    y = p.y + nx * p.uy + ny * p.ux;
+  }
+  const saida = { bx: 0, by: 0 };
+  somarPrisma(p, x, y, saida, false);
+  return saida;
+}
+
+/**
+ * Força e torque (em volta do centro de massa) sobre os dipolos e as
+ * polos de um ímã, num campo `campo(x, y)`. Devolve { fx, fy, tau,
+ * rigidez }, em que rigidez (N·m/rad) é quanto o torque muda, no máximo,
+ * por radiano de giro.
+ */
+function forcaNoCampo(dados, campo) {
+  const r = { fx: 0, fy: 0, tau: 0, rigidez: 0 };
+  const cm = dados.cm;
+  for (const a of dados.dipolos) {
+    // F = ∇(m·B) numericamente, τ = m × B
+    const mB = (x, y) => {
+      const b = campo(x, y);
+      return a.mx * b.bx + a.my * b.by;
+    };
+    const f = {
+      fx: (mB(a.x + H, a.y) - mB(a.x - H, a.y)) / (2 * H),
+      fy: (mB(a.x, a.y + H) - mB(a.x, a.y - H)) / (2 * H),
+    };
+    const B = campo(a.x, a.y);
+    r.fx += f.fx;
+    r.fy += f.fy;
+    r.tau += torqueDoCampo(a, B) + cruz(a.x - cm.x, a.y - cm.y, f);
+    r.rigidez += Math.hypot(a.mx, a.my) * Math.hypot(B.bx, B.by);
+  }
+  for (const c of dados.polos) {
+    // F = q·B (o polo é empurrado ao longo do campo: N a favor, S contra)
+    const B = campo(c.x, c.y);
+    const f = { fx: c.q * B.bx, fy: c.q * B.by };
+    r.fx += f.fx;
+    r.fy += f.fy;
+    r.tau += cruz(c.x - cm.x, c.y - cm.y, f);
+    r.rigidez += Math.abs(c.q) * Math.hypot(c.x - cm.x, c.y - cm.y) * Math.hypot(B.bx, B.by);
+  }
+  return r;
+}
+
+/**
  * Forças e torques magnéticos em cada ímã da lista.
  * `campoExterno(x, y)`: campo (T) das fontes fixas (correntes), ou null.
  * Devolve { porIma: Map(ima → { fx, fy, tau, rigidez, fxExterno, fyExterno }), pares: [{ a, b, fx, fy, radial }] },
  * (fxExterno, fyExterno: só a parte da força que vem das correntes),
  * em que (fx, fy) nos pares é a força de a sobre b e radial > 0 quer dizer
  * repulsão (a força empurra b para longe de a).
+ *
+ * Cada par é calculado uma vez só:
+ *  - se um dos dois é uma barra, o outro sente o campo exato dela (o
+ *    mesmo das bússolas); com duas barras, a de menor id faz o campo. A
+ *    barra recebe a força oposta (3ª lei) e o torque que deixa o momento
+ *    angular do par constante: τ_B = −τ_A − (c_A − c_B) × F_A;
+ *  - entre discos e ferraduras, os pares de dipolos suavizados.
  */
 export function calcularForcas(imas, campoExterno = null) {
   const lista = imas.filter(ehImaMovel);
   const dados = lista.map((ima) => {
     const dipolos = dipolosNoMundo(ima);
     // campo (das outras fontes) em cada dipolo, para a "mola magnética"
-    return { ima, dipolos, cm: centroDeMassa(ima), campo: dipolos.map(() => ({ bx: 0, by: 0 })) };
+    return {
+      ima,
+      dipolos,
+      polos: polosNoMundo(ima),
+      prisma: prismasDoIma(ima)[0] ?? null,
+      cm: centroDeMassa(ima),
+      campo: dipolos.map(() => ({ bx: 0, by: 0 })),
+    };
   });
   const porIma = new Map(lista.map((ima) => [ima, { fx: 0, fy: 0, tau: 0, rigidez: 0, fxExterno: 0, fyExterno: 0 }]));
   const pares = [];
@@ -365,55 +476,65 @@ export function calcularForcas(imas, campoExterno = null) {
       const fb = porIma.get(B.ima);
       let px = 0; // força de A sobre B (soma)
       let py = 0;
-      A.dipolos.forEach((a, ka) => {
-        B.dipolos.forEach((b, kb) => {
-          const eps = Math.max(a.eps, b.eps);
-          const f = forcaEntreDipolos(b, a, eps); // de a sobre b
-          // 3ª lei: em a, a força oposta
-          fb.fx += f.fx;
-          fb.fy += f.fy;
-          fa.fx -= f.fx;
-          fa.fy -= f.fy;
-          px += f.fx;
-          py += f.fy;
-          const emB = campoDipoloSuave(a, b.x, b.y, eps);
-          const emA = campoDipoloSuave(b, a.x, a.y, eps);
-          somar(B.campo[kb], emB);
-          somar(A.campo[ka], emA);
-          fb.tau += torqueDoCampo(b, emB) + cruz(b.x - B.cm.x, b.y - B.cm.y, f);
-          fa.tau += torqueDoCampo(a, emA) + cruz(a.x - A.cm.x, a.y - A.cm.y, { fx: -f.fx, fy: -f.fy });
+      if (A.prisma || B.prisma) {
+        // a barra que faz o campo (S) e o ímã que o sente (E)
+        const aFaz = A.prisma && (!B.prisma || A.ima.id <= B.ima.id);
+        const [S, E] = aFaz ? [A, B] : [B, A];
+        const fS = porIma.get(S.ima);
+        const fE = porIma.get(E.ima);
+        const r = forcaNoCampo(E, (x, y) => campoDaBarraSobre(S.prisma, x, y));
+        fE.fx += r.fx;
+        fE.fy += r.fy;
+        fE.tau += r.tau;
+        fS.fx -= r.fx;
+        fS.fy -= r.fy;
+        fS.tau += -r.tau - cruz(E.cm.x - S.cm.x, E.cm.y - S.cm.y, r);
+        // a "mola magnética" do par vale para os dois (m_A·B_B ≈ m_B·B_A)
+        fE.rigidez += r.rigidez;
+        fS.rigidez += r.rigidez;
+        px = aFaz ? r.fx : -r.fx;
+        py = aFaz ? r.fy : -r.fy;
+      } else {
+        A.dipolos.forEach((a, ka) => {
+          B.dipolos.forEach((b, kb) => {
+            const eps = Math.max(a.eps, b.eps);
+            const f = forcaEntreDipolos(b, a, eps); // de a sobre b
+            // 3ª lei: em a, a força oposta
+            fb.fx += f.fx;
+            fb.fy += f.fy;
+            fa.fx -= f.fx;
+            fa.fy -= f.fy;
+            px += f.fx;
+            py += f.fy;
+            const emB = campoDipoloSuave(a, b.x, b.y, eps);
+            const emA = campoDipoloSuave(b, a.x, a.y, eps);
+            somar(B.campo[kb], emB);
+            somar(A.campo[ka], emA);
+            fb.tau += torqueDoCampo(b, emB) + cruz(b.x - B.cm.x, b.y - B.cm.y, f);
+            fa.tau += torqueDoCampo(a, emA) + cruz(a.x - A.cm.x, a.y - A.cm.y, { fx: -f.fx, fy: -f.fy });
+          });
         });
-      });
+      }
       const dx = B.cm.x - A.cm.x;
       const dy = B.cm.y - A.cm.y;
       const d = Math.hypot(dx, dy) || 1;
       pares.push({ a: A.ima, b: B.ima, fx: px, fy: py, radial: (px * dx + py * dy) / d });
     }
     if (campoExterno) {
-      // correntes (fixas): F = ∇(m·B) numericamente, τ = m × B
-      A.dipolos.forEach((a, ka) => {
-        const mB = (x, y) => {
-          const b = campoExterno(x, y);
-          return a.mx * b.bx + a.my * b.by;
-        };
-        const f = {
-          fx: (mB(a.x + H, a.y) - mB(a.x - H, a.y)) / (2 * H),
-          fy: (mB(a.x, a.y + H) - mB(a.x, a.y - H)) / (2 * H),
-        };
-        const B = campoExterno(a.x, a.y);
-        somar(A.campo[ka], B);
-        fa.fx += f.fx;
-        fa.fy += f.fy;
-        fa.fxExterno += f.fx;
-        fa.fyExterno += f.fy;
-        fa.tau += torqueDoCampo(a, B) + cruz(a.x - A.cm.x, a.y - A.cm.y, f);
-      });
+      // correntes (fixas): F = ∇(m·B) e τ = m × B nos dipolos, F = q·B nos polos
+      const r = forcaNoCampo(A, campoExterno);
+      fa.fx += r.fx;
+      fa.fy += r.fy;
+      fa.fxExterno += r.fx;
+      fa.fyExterno += r.fy;
+      fa.tau += r.tau;
+      fa.rigidez += r.rigidez;
     }
   }
-  // rigidez do giro (N·m/rad): o torque m × B muda, no máximo, m·|B| por
-  // radiano; é o que diz quão forte deve ser o freio do giro
+  // rigidez do giro (N·m/rad) dos pares de dipolos: o torque m × B muda,
+  // no máximo, m·|B| por radiano; é o que diz quão forte deve ser o freio
   for (const A of dados) {
-    porIma.get(A.ima).rigidez = A.dipolos.reduce(
+    porIma.get(A.ima).rigidez += A.dipolos.reduce(
       (soma, a, k) => soma + Math.hypot(a.mx, a.my) * Math.hypot(A.campo[k].bx, A.campo[k].by),
       0,
     );

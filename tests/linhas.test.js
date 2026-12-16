@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { campoDipolo, campoTerra } from '../src/modulos/campo-magnetico/fisica.js';
-import { contemPonto, criarIma, montarFontes } from '../src/modulos/campo-magnetico/imas.js';
+import { campoDipolo, campoTerra, campoTotal } from '../src/modulos/campo-magnetico/fisica.js';
+import { BARRA, contemPonto, criarIma, montarFontes } from '../src/modulos/campo-magnetico/imas.js';
 import {
   calcularLinhas,
   distribuirSementes,
@@ -40,10 +40,7 @@ describe('Traçado numérico das linhas de campo', () => {
   it('para ao entrar num ímã e informa o motivo', () => {
     const ima = criarIma('barra');
     const fontes = montarFontes([ima]);
-    const campo = (x, y) => {
-      const d = fontes.dipolos[0];
-      return campoDipolo({ x: d.x, y: d.y, angulo: 0, momento: 1 }, x, y);
-    };
+    const campo = (x, y) => campoTotal(fontes, x, y);
     const r = tracarLinha(campo, 0.03, 0.015, 1, {
       passo: 0.001,
       maxPassos: 5000,
@@ -82,16 +79,19 @@ describe('Conjunto de linhas', () => {
     const linhas = calcularLinhas([ima], montarFontes([ima]), vista, 2000);
     expect(linhas.length).toBeGreaterThanOrEqual(linhasPorIma(ima.momento));
     let doNorteAoSul = 0;
+    const face = BARRA.comprimento / 2;
     for (const l of linhas) {
       const ini = l[0];
       const fim = l.at(-1);
-      // nenhuma linha começa no polo Sul nem termina no polo Norte
-      if (contemPonto(ima, ini.x, ini.y)) expect(ini.x).toBeGreaterThan(0);
-      if (contemPonto(ima, fim.x, fim.y)) expect(fim.x).toBeLessThan(0);
+      // nenhuma linha começa no polo Sul nem termina no polo Norte: com o
+      // ímã de tamanho finito, saem da face Norte e entram pela face Sul
+      if (contemPonto(ima, ini.x, ini.y)) expect(ini.x).toBeGreaterThan(face - 0.003);
+      if (contemPonto(ima, fim.x, fim.y)) expect(fim.x).toBeLessThan(-face + 0.003);
       if (contemPonto(ima, ini.x, ini.y) && contemPonto(ima, fim.x, fim.y)) doNorteAoSul++;
     }
-    // várias linhas ficam inteiras na tela, indo do Norte ao Sul
-    expect(doNorteAoSul).toBeGreaterThanOrEqual(6);
+    // algumas linhas ficam inteiras na tela, indo do Norte ao Sul (as que
+    // saem do meio da face vão longe, ao longo do eixo)
+    expect(doNorteAoSul).toBeGreaterThanOrEqual(4);
   });
 
   it('ferradura: há linhas que atravessam a abertura, do Norte ao Sul', () => {
