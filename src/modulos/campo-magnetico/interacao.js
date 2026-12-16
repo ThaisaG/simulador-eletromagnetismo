@@ -5,10 +5,10 @@
  * Modelo de força (o mesmo modelo de ímã do campo desenhado e medido,
  * imas.js):
  *  - ímã em barra (ou pedaço): prisma uniformemente magnetizado, com as
- *    "cargas magnéticas" espalhadas nas faces N e S. Quando um ímã sente o
+ *    os polos N e S espalhados pelas faces das pontas. Quando um ímã sente o
  *    campo de uma barra, esse campo é calculado com a fórmula exata das
  *    faces (somarPrisma, em fisica.js), o mesmo das bússolas e do
- *    gaussímetro. As cargas da própria barra entram como pontos de Gauss
+ *    gaussímetro. Os polos da própria barra entram como pontos de Gauss
  *    ao longo de cada face (no plano do meio), cada um com força F = q·B;
  *  - disco: um dipolo; ferradura: dipolos de cerca de 1 cm ao longo da
  *    linha central (seguindo a curva), que somados equivalem aos polos
@@ -16,12 +16,12 @@
  *    U = −m_a·B_b, com o campo do dipolo "suavizado" a curta distância:
  *    r³ vira (r² + ε²)^(3/2), com ε mais ou menos metade do pedacinho;
  *  - força num dipolo: F = ∇(m·B), calculada numericamente (diferenças
- *    centrais); numa carga: F = q·B;
+ *    centrais); num pedacinho de polo, de intensidade q: F = q·B;
  *  - cada par de ímãs é calculado uma vez só: a força de A sobre B é
  *    exatamente oposta à de B sobre A (3ª lei de Newton), e os torques
  *    dos dois somam zero (conservação do momento angular);
  *  - torque: τ = m × B em cada dipolo, mais r × F (a força num dipolo ou
- *    numa carga fora do centro de massa também faz girar);
+ *    num pedacinho de polo fora do centro de massa também faz girar);
  *  - fontes de corrente (fio, espira, solenoide) ficam paradas: o campo
  *    delas (lei de Biot–Savart) age sobre os ímãs do mesmo jeito.
  *    O campo da Terra não entra: é fraco demais para mover os ímãs.
@@ -129,7 +129,7 @@ const PEDACINHO = 0.01;
 
 /**
  * Pontos e pesos de Gauss–Legendre (4 pontos, em −1…1): onde ficam as
- * cargas de cada face de uma barra, ao longo da largura.
+ * pedacinhos de polo de cada face de uma barra, ao longo da largura.
  */
 const GAUSS = [
   [-0.8611363115940526, 0.34785484513745385],
@@ -209,10 +209,10 @@ function prepararPoligono(pts) {
 
 /**
  * Corpo de um ímã, no referencial dele (relativo ao ponto x, y, sem
- * girar), para o momento magnético 1 A·m² (dipolos e cargas são
+ * girar), para o momento magnético 1 A·m² (dipolos e polos são
  * multiplicados pelo momento do ímã):
  *  - dipolos: [{ x, y, mx, my }] e eps (m, a suavização);
- *  - cargas: [{ x, y, q }] (só a barra: as faces N e S);
+ *  - polos: [{ x, y, q }] (só a barra: pedacinhos dos polos das faces N e S);
  *  - centro: centro de massa; fracao: do volume do ímã inteiro;
  *  - giro: raio de giração (m), I = massa · giro²;
  *  - formas: polígonos convexos que cobrem o ímã (para as colisões).
@@ -222,15 +222,15 @@ export function corpoDoIma(ima) {
   let c = corpos.get(chave);
   if (c) return c;
   const dipolos = [];
-  const cargas = [];
+  const polos = [];
   let eps = 0;
   if (ima.tipo === 'barra') {
-    // carga de cada face: M·área = m/L (+ no N, − no S), repartida entre
+    // intensidade do polo de cada face: M·área = m/L (+ no N, − no S), repartida entre
     // os pontos de Gauss ao longo da largura: Σ q·r = m
     const L = comprimentoDaBarra(ima);
     const W = larguraDaBarra(ima);
     for (const lado of [1, -1]) {
-      for (const [t, peso] of GAUSS) cargas.push({ x: (lado * L) / 2, y: (t * W) / 2, q: (lado * peso) / (2 * L) });
+      for (const [t, peso] of GAUSS) polos.push({ x: (lado * L) / 2, y: (t * W) / 2, q: (lado * peso) / (2 * L) });
     }
   } else if (ima.tipo === 'disco') {
     dipolos.push({ x: 0, y: 0, mx: 1, my: 0 });
@@ -279,7 +279,7 @@ export function corpoDoIma(ima) {
   const giro = Math.sqrt(r2 / n);
   const formas = formasDoIma(ima);
   eps = Math.max(eps, MESA.distanciaMinima);
-  c = { dipolos, cargas, eps, centro, giro, formas, fracao: fracaoDoVolume(ima) };
+  c = { dipolos, polos, eps, centro, giro, formas, fracao: fracaoDoVolume(ima) };
   corpos.set(chave, c);
   return c;
 }
@@ -316,12 +316,12 @@ export function dipolosNoMundo(ima) {
   }));
 }
 
-/** As cargas magnéticas do ímã no mundo: [{ x, y, q }] (só a barra). */
-export function cargasNoMundo(ima) {
+/** Os pedacinhos dos polos das faces do ímã no mundo: [{ x, y, q }] (só a barra). */
+export function polosNoMundo(ima) {
   const corpo = corpoDoIma(ima);
   const c = Math.cos(ima.angulo);
   const s = Math.sin(ima.angulo);
-  return corpo.cargas.map((d) => ({
+  return corpo.polos.map((d) => ({
     x: ima.x + d.x * c - d.y * s,
     y: ima.y + d.x * s + d.y * c,
     q: ima.momento * d.q,
@@ -401,7 +401,7 @@ function campoDaBarraSobre(p, x, y) {
 
 /**
  * Força e torque (em volta do centro de massa) sobre os dipolos e as
- * cargas de um ímã, num campo `campo(x, y)`. Devolve { fx, fy, tau,
+ * polos de um ímã, num campo `campo(x, y)`. Devolve { fx, fy, tau,
  * rigidez }, em que rigidez (N·m/rad) é quanto o torque muda, no máximo,
  * por radiano de giro.
  */
@@ -424,8 +424,8 @@ function forcaNoCampo(dados, campo) {
     r.tau += torqueDoCampo(a, B) + cruz(a.x - cm.x, a.y - cm.y, f);
     r.rigidez += Math.hypot(a.mx, a.my) * Math.hypot(B.bx, B.by);
   }
-  for (const c of dados.cargas) {
-    // F = q·B (a carga é empurrada ao longo do campo: N a favor, S contra)
+  for (const c of dados.polos) {
+    // F = q·B (o polo é empurrado ao longo do campo: N a favor, S contra)
     const B = campo(c.x, c.y);
     const f = { fx: c.q * B.bx, fy: c.q * B.by };
     r.fx += f.fx;
@@ -459,7 +459,7 @@ export function calcularForcas(imas, campoExterno = null) {
     return {
       ima,
       dipolos,
-      cargas: cargasNoMundo(ima),
+      polos: polosNoMundo(ima),
       prisma: prismasDoIma(ima)[0] ?? null,
       cm: centroDeMassa(ima),
       campo: dipolos.map(() => ({ bx: 0, by: 0 })),
@@ -521,7 +521,7 @@ export function calcularForcas(imas, campoExterno = null) {
       pares.push({ a: A.ima, b: B.ima, fx: px, fy: py, radial: (px * dx + py * dy) / d });
     }
     if (campoExterno) {
-      // correntes (fixas): F = ∇(m·B) e τ = m × B nos dipolos, F = q·B nas cargas
+      // correntes (fixas): F = ∇(m·B) e τ = m × B nos dipolos, F = q·B nos polos
       const r = forcaNoCampo(A, campoExterno);
       fa.fx += r.fx;
       fa.fy += r.fy;

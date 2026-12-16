@@ -106,7 +106,7 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
     em newtons) e um pequeno arco indicando o torque.
   - **ⓘ Como as forças são calculadas?**: painel com duas abas, **Básico**
     (para alunos do Ensino Médio) e **Avançado** (o mesmo modelo de ímã do campo:
-    cargas nas faces da barra com F = q·B, dipolos de 1 cm na ferradura com
+    polos espalhados pelas faces da barra com F = q·B, dipolos de 1 cm na ferradura com
     U = −m·B e suavização ε, F = −∇U numérico, τ = m × B + r × F, 3ª lei de
     Newton).
     Mostra também, ao vivo, para o ímã selecionado: o momento magnético, a
@@ -118,7 +118,7 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
 
   Como é calculado: com o mesmo modelo de ímã das linhas, bússolas e gaussímetro.
   Quem está perto de uma barra sente o campo exato dela: nos dipolos, F = ∇(m·B)
-  (numérica) e τ = m × B; nas cargas das faces de outra barra (4 pontos de Gauss
+  (numérica) e τ = m × B; nos polos das faces de outra barra (4 pontos de Gauss
   por face), F = q·B. Entre discos e ferraduras (divididos em dipolos de cerca de
   1 cm), a energia de cada par é U = −m·B, com o campo de cada dipolo suavizado
   bem de perto para a força não explodir no contato. Cada par é calculado uma vez
@@ -258,7 +258,7 @@ instalação** e, depois de aberto uma vez, **continua funcionando sem internet*
   - **Fórmulas**, em duas abas:
     - **Básico**: superposição, as fórmulas de cada fonte e o limite do modelo.
     - **Avançado**: a fórmula do dipolo, o ímã em barra de tamanho finito
-      (cargas nas faces e a fórmula do campo no eixo de um ímã prismático), os
+      (polos espalhados pelas faces e a fórmula do campo no eixo de um ímã prismático), os
       polos da ferradura, a lei de Biot–Savart e os eixos da sonda.
 - **Gráfico B × tempo** (**Medir → Gráfico**): enquanto o gráfico está aberto, o
   gaussímetro selecionado (ou o primeiro) grava Bx, By e |B| 10 vezes por segundo.
@@ -459,8 +459,8 @@ B = μ₀ m / (4π r³). Todo ímã, visto de longe, tem esse campo.
 
 **Ímã em barra** é um ímã de **tamanho finito**: um prisma de 8 cm × 2 cm × 1 cm
 **magnetizado por igual**, com M = m/V. A magnetização uniforme equivale a
-"cargas magnéticas" espalhadas nas faces dos polos (+M por área na face Norte,
-−M na face Sul). O campo de cada face retangular tem fórmula exata (com atan e
+dois polos espalhados por igual pelas faces das pontas (intensidade +M por área
+na face Norte, −M na face Sul). O campo de cada face retangular tem fórmula exata (com atan e
 asinh, em `somarPrisma`, `fisica.js`), calculada no plano do meio da altura do
 ímã; dentro do ímã soma-se μ₀M, para as linhas de B continuarem por dentro. No
 eixo, a uma distância z da face do polo, isso dá a fórmula clássica do ímã
@@ -470,7 +470,7 @@ B = (Br/π) · [atan(ab / (z√(a² + b² + z²))) − atan(ab / ((z+L)√(a² +
 
 Longe, é o dipolo de cima (a diferença cai com (L/r)²: 0,3% a 1 m); perto do
 polo, o campo é bem maior que o do dipolo (cerca de 5 vezes a 1 cm da face).
-Escolhemos as cargas nas faces, e não uma fileira de dipolos ao longo do eixo,
+Escolhemos os polos espalhados pelas faces, e não uma fileira de dipolos ao longo do eixo,
 porque elas são o resultado exato para um ímã magnetizado por igual: a fileira
 de dipolos equivale, somada, a um polo pontual no centro de cada face, que
 exagera o campo a menos de 1 ou 2 cm do polo. Para poupar contas (celular), a

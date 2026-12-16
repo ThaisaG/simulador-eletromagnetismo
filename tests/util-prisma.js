@@ -39,7 +39,7 @@ export function campoNoCentroDoPrisma(momento) {
 /**
  * Campo (T) no plano do meio somando, por força bruta, os dipolos de
  * pequenos cubinhos do volume da barra (centro na origem, eixo x):
- * outra conta, sem cargas nas faces, para conferir fora do eixo.
+ * outra conta, sem os polos das faces, para conferir fora do eixo.
  */
 export function campoPorCubinhos(momento, x, y, n = [80, 20, 10]) {
   const { L, a, b } = medidasDaBarra(momento);

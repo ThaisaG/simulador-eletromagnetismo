@@ -6,9 +6,9 @@
  * Fontes de campo dos ímãs:
  *  - dipolo pontual de momento m (A·m²): ímã em disco (e a curva teórica);
  *      B(r) = (μ0 / 4π) · [ 3 (m · r̂) r̂ − m ] / r³
- *  - polos pontuais de "carga" q (A·m): ímã em ferradura;
+ *  - polos pontuais de intensidade q (A·m): ímã em ferradura;
  *  - prisma uniformemente magnetizado: ímã em barra (e pedaços de barra).
- *    A magnetização uniforme M equivale a "cargas magnéticas" espalhadas
+ *    A magnetização uniforme M equivale a dois polos espalhados
  *    por igual nas faces N (+M por área) e S (−M por área); o campo de
  *    cada face retangular tem fórmula exata (ver somarPrisma).
  *
@@ -81,7 +81,7 @@ function somarDipolo(d, x, y, saida) {
 }
 
 /**
- * Campo de um polo magnético pontual de "carga" q (em A·m), somado em `saida`:
+ * Campo de um polo magnético pontual de intensidade q (em A·m), somado em `saida`:
  *   B = (μ0 / 4π) · q · r̂ / r²
  * q > 0 é um polo Norte (o campo sai dele); q < 0, um polo Sul.
  * Um par de polos +q e −q separados por d equivale a um dipolo m = q·d.
@@ -105,8 +105,9 @@ function somarPolo(p, x, y, saida) {
  * meia espessura h (fora do plano), em m; sigma = M = m/V (A/m); longe:
  * de quantas vezes o tamanho da face em diante usar a quadratura.
  *
- * Modelo das cargas magnéticas: a magnetização uniforme M equivale a uma
- * densidade +M na face N e −M na face S (as faces laterais não têm carga,
+ * Modelo dos polos espalhados: a magnetização uniforme M equivale a um
+ * polo de intensidade +M por área na face N e −M na face S (as faces
+ * laterais não têm polo,
  * porque M é paralelo a elas). Cada face é um retângulo 2b × 2h e o campo
  * dela, integrado exatamente, a uma distância d da face (medida para fora)
  * e com u₁ = −b − y′, u₂ = b − y′ (y′: posição lateral do ponto), é
@@ -114,7 +115,7 @@ function somarPolo(p, x, y, saida) {
  *   ao longo:   (μ0/4π)·σ·2·[asinh(h/ρ₂) − asinh(h/ρ₁)]
  * com ρₖ = √(d² + uₖ²) e Rₖ = √(ρₖ² + h²). Isso é μ0·H. Dentro do ímã
  * soma-se μ0·M (B = μ0(H + M)), para que as linhas de B sejam contínuas.
- * `comInterior` = false: só μ0·H (o campo que age sobre as cargas de
+ * `comInterior` = false: só μ0·H (o campo que age sobre os polos de
  * outro ímã encostado, ver interacao.js).
  */
 export function somarPrisma(p, x, y, saida, comInterior = true) {
@@ -129,7 +130,7 @@ export function somarPrisma(p, x, y, saida, comInterior = true) {
   const f = 2 * K * p.sigma;
   let bl = 0; // componente local ao longo do eixo
   let bt = 0; // componente local de lado
-  // face N (carga +σ, normal +x) e face S (carga −σ, normal −x)
+  // face N (polo +σ, normal +x) e face S (polo −σ, normal −x)
   // longe da face (mais de LONGE_PRISMA vezes o tamanho dela), a fórmula
   // exata é trocada pela quadratura de Gauss (2 × 2 pontos) da mesma
   // integral: diferença menor que 0,005 %, com menos contas
@@ -139,10 +140,10 @@ export function somarPrisma(p, x, y, saida, comInterior = true) {
   for (let lado = 1; lado >= -1; lado -= 2) {
     let d = lado * xl - p.a; // distância à face, para fora
     if (d * d + yl * yl > longe2) {
-      // 4 cargas pontuais de σ·área/4, em (±b/√3, ±h/√3) na face
-      // (em unidades de f = 2Kσ: as duas cargas em ±v somam 2·σ·b·h)
+      // 4 polos pontuais de σ·área/4, em (±b/√3, ±h/√3) na face
+      // (em unidades de f = 2Kσ: os dois polos em ±v somam 2·σ·b·h)
       for (let g = -1; g <= 1; g += 2) {
-        const u = g * ug - yl; // da carga até o ponto, de lado, com sinal trocado
+        const u = g * ug - yl; // do polo pontual até o ponto, de lado, com sinal trocado
         const s2 = d * d + u * u + vg2;
         const c = (p.b * h) / (s2 * Math.sqrt(s2));
         bl += c * d;
@@ -163,7 +164,7 @@ export function somarPrisma(p, x, y, saida, comInterior = true) {
     const a1 = h + R1;
     const a2 = h + R2;
     const lateral = 0.5 * Math.log((a2 * a2 * Math.max(r1, 1e-14)) / (a1 * a1 * Math.max(r2, 1e-14)));
-    // carga ±σ: na face S tudo troca de sinal; a normal da face S é −x
+    // polo ±σ: na face S tudo troca de sinal; a normal da face S é −x
     bl += normal; // (−σ)·(−x) = +x
     bt += lado * lateral;
   }

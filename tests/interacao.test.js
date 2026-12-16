@@ -9,7 +9,7 @@ import {
   RESPOSTA_INTERACAO,
   calcularForcas,
   campoDipoloSuave,
-  cargasNoMundo,
+  polosNoMundo,
   centroDeMassa,
   contatosEntre,
   corpoDoIma,
@@ -144,11 +144,11 @@ describe('Forças e torques entre ímãs', () => {
     const cm = centroDeMassa(disco);
     const rxF = (0.07 - cm.x) * f.fy - (0.02 - cm.y) * f.fx;
     expect(f.tau).toBeCloseTo(m.mx * b0.by - m.my * b0.bx + rxF, 9);
-    // outra barra: F = Σ q·B nas cargas das faces dela
+    // outra barra: F = Σ q·B nos polos espalhados pelas faces dela
     const outra = criarIma('barra', -0.03, 0.06, 1, 0.8);
     let fx = 0;
     let fy = 0;
-    for (const c of cargasNoMundo(outra)) {
+    for (const c of polosNoMundo(outra)) {
       const b = B(c.x, c.y);
       fx += c.q * b.bx;
       fy += c.q * b.by;
@@ -169,7 +169,7 @@ describe('Forças e torques entre ímãs', () => {
     }
   });
 
-  it('barras encostadas pelas faces: a força é a das cargas das faces, perto de μ0·M²·A/2', () => {
+  it('barras encostadas pelas faces: a força é a dos polos das faces, perto de μ0·M²·A/2', () => {
     // duas faces grandes e encostadas se puxam com F ≈ μ0·M²·A/2; com a
     // barra finita (as outras faces e as bordas), um pouco menos
     const a = criarIma('barra', 0, 0, 0, 1);
@@ -192,16 +192,16 @@ describe('Forças e torques entre ímãs', () => {
     expect(f.fx).toBeGreaterThan(-5);
   });
 
-  it('a barra tem cargas magnéticas nas faces N e S que somam o momento dela', () => {
+  it('a barra tem os polos N e S espalhados pelas faces, que somam o momento dela', () => {
     const ima = criarIma('barra', 0.02, 0.01, 0.8, 1.3);
-    const cs = cargasNoMundo(ima);
+    const cs = polosNoMundo(ima);
     expect(dipolosNoMundo(ima)).toEqual([]);
     expect(cs.reduce((s, c) => s + c.q, 0)).toBeCloseTo(0, 12); // N e S iguais
     const mx = cs.reduce((s, c) => s + c.q * (c.x - ima.x), 0);
     const my = cs.reduce((s, c) => s + c.q * (c.y - ima.y), 0);
     expect(Math.hypot(mx, my)).toBeCloseTo(1.3, 9);
     expect(Math.atan2(my, mx)).toBeCloseTo(0.8, 9);
-    // as cargas positivas (N) ficam na face da frente
+    // os pedacinhos do polo Norte (q > 0) ficam na face da frente
     for (const c of cs) {
       const xl = (c.x - ima.x) * Math.cos(0.8) + (c.y - ima.y) * Math.sin(0.8);
       expect(Math.abs(xl)).toBeCloseTo(BARRA.comprimento / 2, 12);

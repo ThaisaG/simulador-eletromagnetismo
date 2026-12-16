@@ -420,7 +420,7 @@ describe('Quebrar: dois cortes e os três tipos de ímã', () => {
     expect(Math.hypot(pn.sul.x - curva.x, pn.sul.y - curva.y)).toBeLessThan(0.004);
     expect(Math.hypot(ps.sul.x - inteira.sul.x, ps.sul.y - inteira.sul.y)).toBeLessThan(1e-12);
     expect(Math.hypot(ps.norte.x - curva.x, ps.norte.y - curva.y)).toBeLessThan(0.004);
-    // mesma "carga" de polo que a ferradura inteira (mesma seção)
+    // mesma intensidade de polo que a ferradura inteira (mesma seção)
     expect(pn.norte.q).toBeCloseTo(inteira.norte.q, 12);
     expect(pn.sul.q).toBeCloseTo(-inteira.norte.q, 12);
     // as peças em L: cada uma tem uma perna e metade da curva

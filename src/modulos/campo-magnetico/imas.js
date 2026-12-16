@@ -20,8 +20,8 @@
  * Para calcular o campo (o mesmo modelo nas linhas, bússolas, gaussímetro
  * e nas forças entre ímãs, ver interacao.js):
  *  - barra (ou pedaço de barra): um prisma uniformemente magnetizado, de
- *    tamanho finito. A magnetização uniforme equivale a "cargas
- *    magnéticas" espalhadas por igual nas faces N e S; o campo dessas
+ *    tamanho finito. A magnetização uniforme equivale a dois polos
+ *    espalhados por igual pelas faces N e S; o campo dessas
  *    faces tem fórmula exata (somarPrisma, em fisica.js). Perto dos polos
  *    o campo é o de uma barra real de 8 cm; longe, o de um dipolo;
  *  - disco: um dipolo magnético pontual no centro (ver fisica.js);
@@ -292,7 +292,7 @@ const RECUO_POLO = 0.003;
  * Devolve [{ x, y, q }], com q em A·m (q > 0: Norte; q < 0: Sul).
  *
  * A ferradura é magnetizada ao longo da linha central, da ponta Sul para
- * a ponta Norte. A "carga" de um polo é a magnetização vezes a área da
+ * a ponta Norte. A intensidade de um polo é a magnetização vezes a área da
  * face: não depende do comprimento do pedaço. Um pedaço com uma fração
  * fu do comprimento e fw da espessura tem momento m·fu·fw (proporcional
  * ao tamanho) e polos de q = m·fw/d nas duas faces das pontas dele.

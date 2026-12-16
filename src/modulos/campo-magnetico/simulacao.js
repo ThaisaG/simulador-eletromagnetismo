@@ -2461,7 +2461,7 @@ export function montarCampoMagnetico(raiz) {
   let ultimoCalculo = '';
 
   const MODELOS = {
-    barra: 'ímã em barra: ímã de tamanho finito, com cargas magnéticas nas faces N e S',
+    barra: 'ímã em barra: ímã de tamanho finito, com os polos N e S espalhados pelas faces das pontas',
     disco: 'ímã em disco: dipolo pontual no centro',
     ferradura: 'ímã em ferradura: dois polos (N e S) nas pontas',
     fio: 'fio: fio reto e longo, B = μ0·i/(2π·d)',
