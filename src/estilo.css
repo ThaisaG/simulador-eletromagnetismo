@@ -1887,6 +1887,36 @@ button:disabled {
   color: #333;
 }
 
+.mt-corrente .controle-deslizante {
+  flex: 1 1 160px;
+}
+
+.mt-temperatura {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mt-painel .botao[aria-pressed='true'] {
+  background: var(--azul);
+  color: #fff;
+}
+
+.mt-painel .botao[data-acao='ligar'][aria-pressed='false'] {
+  background: #2e7d32;
+  color: #fff;
+}
+
+.janela-info h3 {
+  margin: 12px 0 4px;
+  font-size: 0.98rem;
+}
+
+.janela-info .mt-nota {
+  font-style: italic;
+  color: #6d4c41;
+}
+
 .mt-pergunta {
   display: flex;
   flex-direction: column;

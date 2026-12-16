@@ -33,7 +33,7 @@
  * Simplificação: cada amostra sente só o campo do ímã (não o das outras
  * amostras). As linhas de campo e o gaussímetro mostram a soma de tudo.
  */
-import { MU0 } from '../campo-magnetico/fisica.js';
+import { MU0, somarPrisma } from '../campo-magnetico/fisica.js';
 
 export { MU0 };
 export const G = 9.8;
@@ -484,6 +484,59 @@ export function esferaTocaEletroima(x, y, r) {
   return toca(-comprimento, 0, altura) || toca(bobina.x0, bobina.x1, bobina.altura);
 }
 
+/**
+ * Ímã de neodímio em bloco, como os usados em sala de aula (30 × 20 × 20 mm,
+ * Br = 1,2 T), deitado com o polo Norte (face da direita) em x = 0. O campo
+ * é o do prisma uniformemente magnetizado (polos espalhados pelas faces N e
+ * S, integrados exatamente): cerca de 0,5 T junto à face, como medem os
+ * gaussímetros escolares.
+ *
+ * `distancia`: faixa do controle (m) da distância entre a face N e o ponto
+ * de apoio do fio (o mesmo que `a.px` da amostra).
+ */
+export const IMA_NEODIMIO = {
+  comprimento: 0.03,
+  altura: 0.02,
+  profundidade: 0.02,
+  br: 1.2,
+  distancia: { min: 0.012, max: 0.12, passo: 0.001, padrao: 0.025 },
+};
+
+const PRISMA_NEODIMIO = {
+  x: -IMA_NEODIMIO.comprimento / 2,
+  y: 0,
+  ux: 1,
+  uy: 0,
+  a: IMA_NEODIMIO.comprimento / 2,
+  b: IMA_NEODIMIO.altura / 2,
+  h: IMA_NEODIMIO.profundidade / 2,
+  sigma: IMA_NEODIMIO.br / MU0,
+};
+
+/** Campo (T) do ímã de neodímio em bloco no ponto (x, y). */
+export function campoDoNeodimio(x, y) {
+  const s = { bx: 0, by: 0 };
+  somarPrisma(PRISMA_NEODIMIO, x, y, s);
+  return s;
+}
+
+/** Campo (T) no centro da face Norte, a 1 mm dela (onde se encosta a sonda). */
+export const CAMPO_NA_FACE_NEODIMIO = campoDoNeodimio(0.001, 0).bx;
+
+/** O ponto está dentro do ímã de neodímio? */
+export function dentroDoNeodimio(x, y, folga = 0) {
+  const { comprimento, altura } = IMA_NEODIMIO;
+  return x >= -comprimento - folga && x <= folga && Math.abs(y) <= altura / 2 + folga;
+}
+
+/** Esfera de raio r em (x, y) encosta no ímã de neodímio? */
+export function esferaTocaNeodimio(x, y, r) {
+  const { comprimento, altura } = IMA_NEODIMIO;
+  const cx = Math.max(-comprimento, Math.min(0, x));
+  const cy = Math.max(-altura / 2, Math.min(altura / 2, y));
+  return Math.hypot(x - cx, y - cy) < r;
+}
+
 /** Ímã de neodímio em disco (para o supercondutor), deitado, com o polo Norte em cima (y = 0). */
 export const IMA_DISCO = { raio: 0.02, espessura: 0.015, br: 1.2 };
 
@@ -597,14 +650,15 @@ export function forcasNoArco(a, F) {
   };
 }
 
-/** A esfera, com o fio no ângulo `th`, encosta no eletroímã? */
-function tocaNoAngulo(a, th) {
+/** A esfera, com o fio no ângulo `th`, encosta no ímã? (`toca`: forma do ímã) */
+export function tocaNoAngulo(a, th, toca = esferaTocaEletroima) {
   const p = { x: a.px + COMPRIMENTO_FIO * Math.sin(th), y: -COMPRIMENTO_FIO * (1 - Math.cos(th)) };
-  return esferaTocaEletroima(p.x, p.y, RAIO_AMOSTRA);
+  return toca(p.x, p.y, RAIO_AMOSTRA);
 }
 
 /**
- * Avança o pêndulo de `dt` segundos. `campoIma`: campo do ímã.
+ * Avança o pêndulo de `dt` segundos. `campoIma`: campo do ímã; `toca`:
+ * forma do ímã, para o contato (o eletroímã, se não for dada).
  *
  * Encostada no ímã, a amostra só continua presa enquanto a força magnética
  * a empurrar contra ele mais do que o peso a puxa de volta (ao longo do
@@ -612,14 +666,14 @@ function tocaNoAngulo(a, th) {
  * conferido de novo: se a atração enfraquecer (por exemplo, ao passar da
  * temperatura de Curie), a amostra se solta e volta a balançar.
  */
-export function passoPendulo(a, campoIma, dt, { ampliar = true } = {}) {
+export function passoPendulo(a, campoIma, dt, { ampliar = true, toca = esferaTocaEletroima } = {}) {
   const pos = posicaoAmostra(a);
   atualizarRemanencia(a, campoIma(pos.x, pos.y));
   const F = forcaMagnetica(a, campoIma, pos.x, pos.y, { ampliar });
   const arco = forcasNoArco(a, F);
   if (a.contato) {
     // de que lado está o ímã (para onde θ teria de ir para entrar nele)
-    const lado = tocaNoAngulo(a, a.theta - 0.01) ? -1 : tocaNoAngulo(a, a.theta + 0.01) ? 1 : 0;
+    const lado = tocaNoAngulo(a, a.theta - 0.01, toca) ? -1 : tocaNoAngulo(a, a.theta + 0.01, toca) ? 1 : 0;
     const contraOIma = lado * (arco.magnetica + arco.peso);
     a.forcasContato = { magnetica: lado * arco.magnetica, peso: -lado * arco.peso };
     if (lado !== 0 && contraOIma > 0) {
@@ -633,14 +687,14 @@ export function passoPendulo(a, campoIma, dt, { ampliar = true } = {}) {
   const alfa = (arco.peso + arco.magnetica) / (m * COMPRIMENTO_FIO) - AMORTECIMENTO * a.omega;
   a.omega = Math.max(-OMEGA_MAX, Math.min(OMEGA_MAX, a.omega + alfa * dt));
   const novo = Math.max(-1.45, Math.min(1.45, a.theta + a.omega * dt));
-  if (tocaNoAngulo(a, novo)) {
+  if (tocaNoAngulo(a, novo, toca)) {
     // chega até encostar (busca pelo ângulo do contato) e para ali
     let livre = a.theta;
     let bate = novo;
-    if (tocaNoAngulo(a, livre)) livre = Math.min(1.45, a.theta + 0.05);
+    if (tocaNoAngulo(a, livre, toca)) livre = Math.min(1.45, a.theta + 0.05);
     for (let i = 0; i < 20; i++) {
       const meio = (livre + bate) / 2;
-      if (tocaNoAngulo(a, meio)) bate = meio;
+      if (tocaNoAngulo(a, meio, toca)) bate = meio;
       else livre = meio;
     }
     a.theta = livre;
@@ -749,4 +803,35 @@ export function passoPlaca(material, estado, dt) {
     estado.z = 0;
     if (estado.v < 0) estado.v = 0;
   }
+}
+
+// ------------------------------------------------ clipe (memória do aço)
+
+/**
+ * Clipe de papel de aço, colocado ao lado da amostra para testar se ela
+ * ficou magnetizada. Modelo: uma pequena esfera de ferro doce (raio de
+ * 1,5 mm, com a massa de um clipe, 0,5 g) no campo do ímã somado ao da
+ * amostra magnetizada.
+ */
+export const CLIPE = { raio: 0.0015, massa: 0.0005 };
+
+const MATERIAL_CLIPE = { material: 'ferro', tipoFerro: 'doce', temperaturaFerro: 20, rem: { x: 0, y: 0 }, imantado: false };
+
+/** Força (N) sobre o clipe em `pc`, com a amostra `a` em `pa`. */
+export function forcaNoClipe(a, campoIma, pa, pc) {
+  const campo = campoComAmostras(campoIma, [esferaDaAmostra(a, campoIma, pa)]);
+  return forcaMagnetica(MATERIAL_CLIPE, campo, pc.x, pc.y, { raio: CLIPE.raio });
+}
+
+/**
+ * O clipe fica (ou é puxado e fica) grudado na amostra? Compara a força
+ * que o puxa para a amostra, com ele encostado nela do lado de `lado`
+ * (vetor unitário do centro da amostra para o clipe), com o peso dele.
+ */
+export function clipeGrudado(a, campoIma, pa, lado = { x: 1, y: 0 }) {
+  const d = RAIO_AMOSTRA + CLIPE.raio;
+  const pc = { x: pa.x + lado.x * d, y: pa.y + lado.y * d };
+  const F = forcaNoClipe(a, campoIma, pa, pc);
+  const paraAmostra = -(F.x * lado.x + F.y * lado.y);
+  return paraAmostra > CLIPE.massa * G;
 }

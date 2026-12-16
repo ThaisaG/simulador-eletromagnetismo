@@ -25,8 +25,16 @@ import {
   forcasNoArco,
   passoPendulo,
   posicaoAmostra,
+  CAMPO_NA_FACE_NEODIMIO,
+  IMA_NEODIMIO,
+  campoDoNeodimio,
+  esferaTocaNeodimio,
+  clipeGrudado,
+  forcaNoClipe,
+  massaAmostra,
 } from '../src/modulos/materiais/fisica.js';
-import { DESCRICOES, AVISO_AMPLIADO, PERGUNTA, RESPOSTA } from '../src/modulos/materiais/textos.js';
+import { DESCRICOES, AVISO_AMPLIADO, PERGUNTA, RESPOSTA, NOTA_NEODIMIO, mensagemPassouCurie } from '../src/modulos/materiais/textos.js';
+import { resultadoDaForca, formatarNewtons, LIMIAR_GRAUS } from '../src/modulos/materiais/cena.js';
 
 const modulo = (v) => Math.hypot(v.x, v.y);
 const modB = (b) => Math.hypot(b.bx, b.by);
@@ -342,5 +350,116 @@ describe('Pêndulo de Curie: a amostra solta ao passar de Tc e volta a encostar 
     a.temperaturaFerro = 400;
     atualizarRemanencia(a, campoPadrao(p.x, p.y));
     expect(modulo(forcaAbaixoDeTc(a, campoPadrao, p.x, p.y))).toBeCloseTo(antes, 6);
+  });
+});
+
+describe('Ímã de neodímio em bloco e teste do clipe', () => {
+  it('o campo junto à face N é realista (cerca de 0,5 T) e bate com a fórmula exata no eixo', () => {
+    expect(CAMPO_NA_FACE_NEODIMIO).toBeGreaterThan(0.4);
+    expect(CAMPO_NA_FACE_NEODIMIO).toBeLessThan(0.6);
+    // prisma magnetizado ao longo do eixo (lados a × b, comprimento L), no eixo, a z da face
+    const { comprimento: L, altura: a, profundidade: b, br } = IMA_NEODIMIO;
+    const termo = (z) => Math.atan((a * b) / (2 * z * Math.sqrt(4 * z * z + a * a + b * b)));
+    for (const z of [0.001, 0.005, 0.02]) {
+      const exato = (br / Math.PI) * (termo(z) - termo(z + L));
+      expect(campoDoNeodimio(z, 0).bx).toBeCloseTo(exato, 4);
+      expect(Math.abs(campoDoNeodimio(z, 0).by)).toBeLessThan(1e-9);
+    }
+  });
+
+  it('com o ímã de neodímio, o ferro é atraído, o bismuto repelido e o cobre quase nada', () => {
+    const passo = (m) => {
+      const a = criarAmostra(m, IMA_NEODIMIO.distancia.padrao);
+      let F = { x: 0, y: 0 };
+      for (let t = 0; t < 8; t += 0.002) F = passoPendulo(a, campoDoNeodimio, 0.002, { toca: esferaTocaNeodimio });
+      return resultadoDaForca(F, massaAmostra(a) * 9.8, a.contato);
+    };
+    expect(passo('ferro')).toBe('atraida');
+    expect(passo('aluminio')).toBe('atraida');
+    expect(passo('bismuto')).toBe('repelida');
+    expect(passo('supercondutor')).toBe('repelida');
+    expect(passo('cobre')).toBe('nada');
+  });
+
+  it('a amostra encosta no ímã de neodímio sem entrar nele', () => {
+    const a = criarAmostra('ferro', IMA_NEODIMIO.distancia.padrao);
+    for (let t = 0; t < 5; t += 0.002) passoPendulo(a, campoDoNeodimio, 0.002, { toca: esferaTocaNeodimio });
+    expect(a.contato).toBe(true);
+    const p = posicaoAmostra(a);
+    expect(esferaTocaNeodimio(p.x, p.y, 0.0079)).toBe(false);
+    expect(esferaTocaNeodimio(p.x, p.y, 0.0081)).toBe(true);
+  });
+
+  function magnetizarEAfastar(tipo) {
+    const a = criarAmostra('ferro', IMA_NEODIMIO.distancia.padrao);
+    a.tipoFerro = tipo;
+    for (let t = 0; t < 3; t += 0.002) passoPendulo(a, campoDoNeodimio, 0.002, { toca: esferaTocaNeodimio });
+    // afasta o ímã até o fim do controle
+    a.px = IMA_NEODIMIO.distancia.max;
+    a.theta = 0;
+    a.omega = 0;
+    a.contato = false;
+    for (let t = 0; t < 3; t += 0.002) passoPendulo(a, campoDoNeodimio, 0.002, { toca: esferaTocaNeodimio });
+    return a;
+  }
+
+  it('perto do ímã, os dois ferros seguram o clipe', () => {
+    for (const tipo of ['aco', 'doce']) {
+      const a = criarAmostra('ferro', IMA_NEODIMIO.distancia.padrao);
+      a.tipoFerro = tipo;
+      for (let t = 0; t < 3; t += 0.002) passoPendulo(a, campoDoNeodimio, 0.002, { toca: esferaTocaNeodimio });
+      expect(clipeGrudado(a, campoDoNeodimio, posicaoAmostra(a))).toBe(true);
+    }
+  });
+
+  it('com o ímã afastado, o aço ainda segura o clipe; o ferro doce não', () => {
+    const aco = magnetizarEAfastar('aco');
+    const doce = magnetizarEAfastar('doce');
+    expect(clipeGrudado(aco, campoDoNeodimio, posicaoAmostra(aco))).toBe(true);
+    expect(clipeGrudado(doce, campoDoNeodimio, posicaoAmostra(doce))).toBe(false);
+  });
+
+  it('com o eletroímã desligado, o aço segura o clipe e o ferro doce não', () => {
+    const desligado = campoDoEletroima(0);
+    for (const [tipo, segura] of [['aco', true], ['doce', false]]) {
+      const a = criarAmostra('ferro', 0.025);
+      a.tipoFerro = tipo;
+      for (let t = 0; t < 3; t += 0.002) passoPendulo(a, campoDoEletroima(ELETROIMA.corrente.padrao), 0.002);
+      for (let t = 0; t < 3; t += 0.002) passoPendulo(a, desligado, 0.002);
+      expect(clipeGrudado(a, desligado, posicaoAmostra(a))).toBe(segura);
+      // e o clipe, longe da amostra, não sente nada sem ela
+      const F = forcaNoClipe(criarAmostra('aluminio'), desligado, posicaoAmostra(a), { x: 0.05, y: 0 });
+      expect(F).toEqual({ x: 0, y: 0 });
+    }
+  });
+});
+
+describe('Selo do resultado e força em newtons', () => {
+  const peso = 0.1;
+  it('segue o sinal da força (o ímã fica à esquerda) e o limiar de 1°', () => {
+    expect(resultadoDaForca({ x: -0.01, y: 0 }, peso)).toBe('atraida');
+    expect(resultadoDaForca({ x: 0.01, y: 0 }, peso)).toBe('repelida');
+    const limiar = peso * Math.tan((LIMIAR_GRAUS * Math.PI) / 180);
+    expect(resultadoDaForca({ x: 0.9 * limiar, y: 0 }, peso)).toBe('nada');
+    expect(resultadoDaForca({ x: -1.1 * limiar, y: 0 }, peso)).toBe('atraida');
+    expect(resultadoDaForca({ x: 0, y: 0 }, peso, true)).toBe('atraida');
+  });
+
+  it('a força aparece em newtons', () => {
+    expect(formatarNewtons(0.23)).toBe('0,23 N');
+    expect(formatarNewtons(32.1)).toBe('32,1 N');
+    expect(formatarNewtons(0.0023)).toBe('2,3 × 10⁻³ N');
+    expect(formatarNewtons(1.4e-7)).toBe('1,4 × 10⁻⁷ N');
+    expect(formatarNewtons(9.96e-5)).toBe('1,0 × 10⁻⁴ N');
+  });
+
+  it('a mensagem de Curie concorda com o material', () => {
+    expect(mensagemPassouCurie(MATERIAIS.ferro.nomeNaFrase)).toBe('Passou da temperatura de Curie: o ferro deixou de ser atraído com força');
+    expect(mensagemPassouCurie(MATERIAIS.magnetita.nomeNaFrase)).toMatch(/a magnetita deixou de ser atraída com força/);
+  });
+
+  it('o texto sobre neodímio cita as demonstrações reais do bismuto e do grafite', () => {
+    expect(NOTA_NEODIMIO).toMatch(/bismuto/);
+    expect(NOTA_NEODIMIO).toMatch(/grafite pirolítico/);
   });
 });
